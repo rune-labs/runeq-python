@@ -31,8 +31,8 @@ class TestStreamData(TestCase):
         )
         self.maxDiff = None
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_stream_data_csv(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_stream_data_csv(self, mock_get):
         """
         Test get a stream as csv with specific stream_id and optional
         parameters.
@@ -58,7 +58,7 @@ class TestStreamData(TestCase):
         mock_response2.headers = {}
         mock_response2.text = expected_data
 
-        mock_requests.get.side_effect = [mock_response1, mock_response2]
+        mock_get.side_effect = [mock_response1, mock_response2]
 
         stream = get_stream_data(
             "test_stream_id",
@@ -68,10 +68,10 @@ class TestStreamData(TestCase):
         expected = [expected_data, expected_data]
         actual = list(stream)
         self.assertEqual(expected, actual)
-        self.assertEqual(mock_requests.get.call_count, 2)
+        self.assertEqual(mock_get.call_count, 2)
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_stream_data_params(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_stream_data_params(self, mock_get):
         """
         Check the request construction for fetching stream data
 
@@ -81,7 +81,7 @@ class TestStreamData(TestCase):
         mock_response.ok = True
         mock_response.headers = {}
         mock_response.json.return_value = {}
-        mock_requests.get.return_value = mock_response
+        mock_get.return_value = mock_response
 
         data = get_stream_data(
             "stream1",
@@ -103,7 +103,7 @@ class TestStreamData(TestCase):
             "X-Rune-Client-Access-Key": "config",
         }
 
-        mock_requests.get.assert_called_once_with(
+        mock_get.assert_called_once_with(
             "https://stream.runelabs.io/v2/streams/stream1",
             headers=expected_headers,
             params={
@@ -121,7 +121,7 @@ class TestStreamData(TestCase):
             },
         )
 
-        mock_requests.get.reset_mock()
+        mock_get.reset_mock()
 
         # Test timestamp conversion
         data = get_stream_data(
@@ -133,7 +133,7 @@ class TestStreamData(TestCase):
         # call list() to consume the iterator
         _ = list(data)
 
-        mock_requests.get.assert_called_once_with(
+        mock_get.assert_called_once_with(
             "https://stream.runelabs.io/v2/streams/stream2",
             headers=expected_headers,
             params={
@@ -151,8 +151,8 @@ class TestStreamData(TestCase):
             },
         )
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_stream_data_json(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_stream_data_json(self, mock_get):
         """
         Test get a stream as json with specific stream_id and optional
         parameters.
@@ -211,7 +211,7 @@ class TestStreamData(TestCase):
         mock_response2.headers = {}
         mock_response2.json.return_value = expected_data
 
-        mock_requests.get.side_effect = [mock_response1, mock_response2]
+        mock_get.side_effect = [mock_response1, mock_response2]
 
         stream = get_stream_data(
             "test_stream_id",
@@ -223,8 +223,8 @@ class TestStreamData(TestCase):
         actual = list(stream)
         self.assertEqual(expected, actual)
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_stream_availability_csv(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_stream_availability_csv(self, mock_get):
         """
         Test get a stream availability as csv for a specific stream_id.
 
@@ -250,7 +250,7 @@ class TestStreamData(TestCase):
         mock_response2.headers = {}
         mock_response2.text = expected_data
 
-        mock_requests.get.side_effect = [mock_response1, mock_response2]
+        mock_get.side_effect = [mock_response1, mock_response2]
 
         availability = get_stream_availability(
             stream_ids="test_stream_id",
@@ -265,8 +265,8 @@ class TestStreamData(TestCase):
         actual = list(availability)
         self.assertEqual(expected, actual)
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_stream_availability_json(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_stream_availability_json(self, mock_get):
         """
         Test get a stream availability as json for a specific stream_id.
 
@@ -302,7 +302,7 @@ class TestStreamData(TestCase):
         mock_response2.headers = {}
         mock_response2.json.return_value = expected_data
 
-        mock_requests.get.side_effect = [mock_response1, mock_response2]
+        mock_get.side_effect = [mock_response1, mock_response2]
 
         availability = get_stream_availability(
             stream_ids="test_stream_id",
@@ -317,8 +317,8 @@ class TestStreamData(TestCase):
         actual = list(availability)
         self.assertEqual(expected, actual)
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_batch_stream_availability(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_batch_stream_availability(self, mock_get):
         """
         Test get batch stream availability for multiple stream_ids.
 
@@ -344,7 +344,7 @@ class TestStreamData(TestCase):
         mock_response2.headers = {}
         mock_response2.text = expected_data
 
-        mock_requests.get.side_effect = [mock_response1, mock_response2]
+        mock_get.side_effect = [mock_response1, mock_response2]
 
         # Must include batch_operation when querying >1 stream
         with self.assertRaisesRegex(ValueError, "batch_operation must be specified"):
@@ -370,8 +370,8 @@ class TestStreamData(TestCase):
         actual = list(availability)
         self.assertEqual(expected, actual)
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_stream_daily_aggregate(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_stream_daily_aggregate(self, mock_get):
         """
         Test get a stream daily aggregate with specific stream_id and parameters.
         """
@@ -401,7 +401,7 @@ class TestStreamData(TestCase):
         mock_response.headers = {}
         mock_response.json.return_value = expected_data
 
-        mock_requests.get.return_value = mock_response
+        mock_get.return_value = mock_response
 
         daily_aggregate = get_stream_daily_aggregate(
             "test_stream_id",
@@ -412,10 +412,10 @@ class TestStreamData(TestCase):
         )
 
         self.assertEqual(expected_data, daily_aggregate)
-        self.assertEqual(mock_requests.get.call_count, 1)
+        self.assertEqual(mock_get.call_count, 1)
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_stream_daily_aggregate_params(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_stream_daily_aggregate_params(self, mock_get):
         """
         Check the request construction for fetching stream daily aggregate data.
         """
@@ -423,7 +423,7 @@ class TestStreamData(TestCase):
         mock_response.ok = True
         mock_response.headers = {}
         mock_response.json.return_value = {}
-        mock_requests.get.return_value = mock_response
+        mock_get.return_value = mock_response
 
         get_stream_daily_aggregate(
             "test-stream-id",
@@ -438,7 +438,7 @@ class TestStreamData(TestCase):
             "X-Rune-Client-Access-Key": "config",
         }
 
-        mock_requests.get.assert_called_once_with(
+        mock_get.assert_called_once_with(
             "https://stream.runelabs.io/v2/streams/test-stream-id/daily_aggregate",
             headers=expected_headers,
             params={
@@ -448,7 +448,7 @@ class TestStreamData(TestCase):
             },
         )
 
-        mock_requests.get.reset_mock()
+        mock_get.reset_mock()
 
         # Test timestamp conversion
         get_stream_daily_aggregate(
@@ -459,7 +459,7 @@ class TestStreamData(TestCase):
             client=self.stream_client,
         )
 
-        mock_requests.get.assert_called_once_with(
+        mock_get.assert_called_once_with(
             "https://stream.runelabs.io/v2/streams/test-stream-id/daily_aggregate",
             headers=expected_headers,
             params={
@@ -469,8 +469,8 @@ class TestStreamData(TestCase):
             },
         )
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_stream_aggregate_window(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_stream_aggregate_window(self, mock_get):
         """
         Test get a stream aggregate window with specific stream_id and parameters.
         """
@@ -501,7 +501,7 @@ class TestStreamData(TestCase):
         mock_response.headers = {}
         mock_response.json.return_value = expected_data
 
-        mock_requests.get.return_value = mock_response
+        mock_get.return_value = mock_response
 
         aggregate_window = get_stream_aggregate_window(
             "test-stream-id",
@@ -514,10 +514,10 @@ class TestStreamData(TestCase):
         )
 
         self.assertEqual(expected_data, aggregate_window)
-        self.assertEqual(mock_requests.get.call_count, 1)
+        self.assertEqual(mock_get.call_count, 1)
 
-    @mock.patch("runeq.resources.client.requests")
-    def test_get_stream_aggregate_window_params(self, mock_requests):
+    @mock.patch("runeq.http_session.RuneHTTPSession.get")
+    def test_get_stream_aggregate_window_params(self, mock_get):
         """
         Check the request construction for fetching stream aggregate window data.
         """
@@ -525,7 +525,7 @@ class TestStreamData(TestCase):
         mock_response.ok = True
         mock_response.headers = {}
         mock_response.json.return_value = {}
-        mock_requests.get.return_value = mock_response
+        mock_get.return_value = mock_response
 
         # Call function with unix timestamp format
         get_stream_aggregate_window(
@@ -543,7 +543,7 @@ class TestStreamData(TestCase):
             "X-Rune-Client-Access-Key": "config",
         }
 
-        mock_requests.get.assert_called_once_with(
+        mock_get.assert_called_once_with(
             "https://stream.runelabs.io/v2/streams/test-stream-id/aggregate_window",
             headers=expected_headers,
             params={
@@ -557,7 +557,7 @@ class TestStreamData(TestCase):
             },
         )
 
-        mock_requests.get.reset_mock()
+        mock_get.reset_mock()
 
         # Test with ISO formatted datetime objects and different aggregate function
         get_stream_aggregate_window(
@@ -570,7 +570,7 @@ class TestStreamData(TestCase):
             client=self.stream_client,
         )
 
-        mock_requests.get.assert_called_once_with(
+        mock_get.assert_called_once_with(
             "https://stream.runelabs.io/v2/streams/test-stream-id/aggregate_window",
             headers=expected_headers,
             params={

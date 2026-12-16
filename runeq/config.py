@@ -9,6 +9,15 @@ from logging import getLogger
 import boto3
 import yaml
 
+from runeq.http_session import (
+    _UNSET,
+    DEFAULT_BACKOFF_FACTOR,
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_TIMEOUT,
+    RuneHTTPSession,
+    build_http_session,
+)
+
 log = getLogger(__name__)
 
 
@@ -55,6 +64,47 @@ class BaseConfig:
     graph_url: str
     stream_url: str
     strive_url: str
+
+    # Default timeout (in seconds) for HTTP requests: a single number or a
+    # (connect, read) tuple. None disables the timeout.
+    timeout = DEFAULT_TIMEOUT
+
+    # Maximum number of retries for failed HTTP requests.
+    max_retries = DEFAULT_MAX_RETRIES
+
+    # Exponential backoff factor (in seconds) between retries.
+    backoff_factor = DEFAULT_BACKOFF_FACTOR
+
+    _http_session = None
+
+    @property
+    def http_session(self) -> RuneHTTPSession:
+        """
+        HTTP session shared by all API clients that use this config.
+
+        The session is created on first access, using the config's timeout
+        and retry settings.
+
+        """
+        if self._http_session is None:
+            self._http_session = build_http_session(
+                timeout=self.timeout,
+                max_retries=self.max_retries,
+                backoff_factor=self.backoff_factor,
+                graph_url=getattr(self, "graph_url", None),
+            )
+
+        return self._http_session
+
+    def reset_http_session(self):
+        """
+        Close the shared HTTP session. A new session is created (using the
+        current settings) the next time it is accessed.
+
+        """
+        if self._http_session is not None:
+            self._http_session.close()
+            self._http_session = None
 
     def refresh_auth(self) -> bool:
         """
@@ -171,6 +221,9 @@ class Config(BaseConfig):
         graph_url=None,
         strive_url=None,
         custom_auth_headers=None,
+        timeout=_UNSET,
+        max_retries=None,
+        backoff_factor=None,
         **kwargs,
     ):
         """
@@ -190,6 +243,13 @@ class Config(BaseConfig):
             graph_url: base URL to use for the graph API
             strive_url: base URL to use for the strive API
             custom_auth_headers: custom authentication headers to use for the request
+            timeout: default timeout for HTTP requests, in seconds. Either a
+                number or a [connect, read] pair. None (``null`` in YAML)
+                disables the timeout.
+            max_retries: maximum number of retries for failed HTTP requests
+                (connection errors, 429 and 5xx responses).
+            backoff_factor: exponential backoff factor (in seconds) between
+                retries.
             **kwargs: Arbitrary values may be provided, but they are ignored.
 
         """
@@ -201,6 +261,19 @@ class Config(BaseConfig):
 
         if strive_url is not None:
             self.strive_url = strive_url
+
+        if timeout is not _UNSET:
+            # YAML gives us a list for a (connect, read) pair
+            self.timeout = tuple(timeout) if isinstance(timeout, list) else timeout
+
+        if max_retries is not None:
+            self.max_retries = max_retries
+
+        if backoff_factor is not None:
+            self.backoff_factor = backoff_factor
+
+        # pick up any changes to URLs, timeouts or retries
+        self.reset_http_session()
 
         if auth_method is None:
             num_auth_methods_set = sum(

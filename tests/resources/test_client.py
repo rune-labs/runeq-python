@@ -96,10 +96,10 @@ class TestStreamClient(TestCase):
         mock_response.json.return_value = json_body
         return mock_response
 
-    @mock.patch("runeq.resources.client.requests.get")
-    def test_get_successful(self, mock_get):
+    def test_get_successful(self):
         """Test successful request with get() method"""
         config = mock.Mock(spec=BaseConfig)
+        mock_get = config.http_session.get
         config.stream_url = "https://stream.example.com"
         config.auth_headers = {"X-Auth": "token"}
 
@@ -133,10 +133,10 @@ class TestStreamClient(TestCase):
         with self.assertRaises(ValueError):
             stream_client.get("/invalid/path", {})
 
-    @mock.patch("runeq.resources.client.requests.get")
-    def test_refresh_auth_on_4xx(self, mock_get):
+    def test_refresh_auth_on_4xx(self):
         """If a request fails with a 4xx status code, refresh auth and retry"""
         config = mock.Mock(spec=BaseConfig)
+        mock_get = config.http_session.get
         config.stream_url = ""
         config.refresh_auth.return_value = True
 
@@ -151,10 +151,11 @@ class TestStreamClient(TestCase):
         self.assertEqual(mock_get.call_count, 2)
         config.refresh_auth.assert_called_once()
 
-    @mock.patch("runeq.resources.client.requests.get")
-    def test_no_retry_on_5xx(self, mock_get):
-        """If a request fails with a 5xx status code, do not retry"""
+    def test_no_auth_refresh_on_5xx(self):
+        """If a request fails with a 5xx status code, do not refresh auth
+        (retries are handled by the HTTP session)"""
         config = mock.Mock(spec=BaseConfig)
+        mock_get = config.http_session.get
         config.stream_url = ""
         config.refresh_auth.return_value = True
 
@@ -202,10 +203,10 @@ class TestStriveClient(TestCase):
 
     """
 
-    @mock.patch("runeq.resources.client.requests.request")
-    def test_get_successful(self, mock_request):
+    def test_get_successful(self):
         """Test successful GET request with get() method"""
         config = mock.Mock(spec=BaseConfig)
+        mock_request = config.http_session.request
         config.strive_url = "https://strive.example.com"
         config.auth_headers = {"X-Auth": "token"}
 
@@ -229,10 +230,10 @@ class TestStriveClient(TestCase):
             param1="value1",
         )
 
-    @mock.patch("runeq.resources.client.requests.request")
-    def test_post_successful(self, mock_request):
+    def test_post_successful(self):
         """Test successful POST request with post() method"""
         config = mock.Mock(spec=BaseConfig)
+        mock_request = config.http_session.request
         config.strive_url = "https://strive.example.com"
         config.auth_headers = {"X-Auth": "token"}
 
@@ -257,10 +258,10 @@ class TestStriveClient(TestCase):
             json=test_json,
         )
 
-    @mock.patch("runeq.resources.client.requests.request")
-    def test_patch_successful(self, mock_request):
+    def test_patch_successful(self):
         """Test successful PATCH request with patch() method"""
         config = mock.Mock(spec=BaseConfig)
+        mock_request = config.http_session.request
         config.strive_url = "https://strive.example.com"
         config.auth_headers = {"X-Auth": "token"}
 

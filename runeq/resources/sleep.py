@@ -17,7 +17,10 @@ def get_sleep_metrics(
 ) -> List[Dict]:
     """Fetch sleep metrics for a patient.
 
-    Data is fetched from the Strive API in segments of 30 days at a time.
+    Data is fetched from the Strive API in segments of 30 days at a time. A
+    segment that fails with a connection error, timeout, 429 or 5xx response
+    is retried (see the config's ``max_retries``), so one transient failure
+    doesn't lose the whole pull.
 
     Args:
         patient_id: The patient ID.
