@@ -26,3 +26,16 @@ access_token_secret: TODO
 
 # stream_url: https://stream.runelabs.io
 # graph_url: https://graph.runelabs.io
+# strive_url: https://strivepd.runelabs.io
+
+################
+# HTTP options #
+################
+
+# Default timeout (seconds) for every request: a number, or [connect, read]
+# timeout: [10, 70]   (null disables the timeout)
+
+# Retries for connection errors, 429 and 5xx responses, with exponential
+# backoff (honors Retry-After). Set max_retries to 0 to disable retries.
+# max_retries: 3
+# backoff_factor: 1.0
