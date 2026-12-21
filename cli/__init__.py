@@ -3,6 +3,7 @@
 runeq command line interface
 
 """
+
 import os
 
 import click

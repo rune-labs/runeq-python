@@ -2,6 +2,7 @@
 Tests for common base classes.
 
 """
+
 from typing import List, Type
 from unittest import TestCase
 

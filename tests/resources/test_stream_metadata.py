@@ -2,6 +2,7 @@
 Tests for fetching stream metadata.
 
 """
+
 import copy
 import json
 from unittest import TestCase, mock

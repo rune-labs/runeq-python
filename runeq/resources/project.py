@@ -157,7 +157,7 @@ class Cohort(ItemBase):
         Override the item representation.
 
         """
-        return f"{self.__class__.__name__}" f'(id="{self.id}", title="{self.title}")'
+        return f'{self.__class__.__name__}(id="{self.id}", title="{self.title}")'
 
 
 class CohortSet(ItemSet[Cohort]):
@@ -254,7 +254,7 @@ class Project(ItemBase):
         Override the item representation.
 
         """
-        return f"{self.__class__.__name__}" f'(id="{self.id}", title="{self.title}")'
+        return f'{self.__class__.__name__}(id="{self.id}", title="{self.title}")'
 
     def to_dict(self) -> dict:
         """

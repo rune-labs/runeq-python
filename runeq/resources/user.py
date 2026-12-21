@@ -22,7 +22,7 @@ class User(ItemBase):
         created_at: float,
         active_org_id: str,
         active_org_name: str,
-        **attributes
+        **attributes,
     ):
         """
         Initialize with metadata.

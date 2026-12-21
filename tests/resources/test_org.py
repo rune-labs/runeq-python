@@ -2,6 +2,7 @@
 Tests for fetching org metadata.
 
 """
+
 from unittest import TestCase, mock
 
 from runeq.config import Config

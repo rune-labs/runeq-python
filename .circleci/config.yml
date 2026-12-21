@@ -1,14 +1,6 @@
 version: 2.1
 
 executors:
-    python3_8:
-        docker:
-            - image: cimg/python:3.8
-
-    python3_9:
-        docker:
-            - image: cimg/python:3.9
-
     python3_10:
         docker:
             - image: cimg/python:3.10
@@ -21,6 +13,17 @@ executors:
         docker:
             - image: cimg/python:3.12
 
+    python3_13:
+        docker:
+            - image: cimg/python:3.13
+
+commands:
+    install_uv:
+        steps:
+            - run:
+                name: Install uv
+                command: pip install uv==0.14.0
+
 jobs:
     lint:
         parameters:
@@ -28,9 +31,13 @@ jobs:
                 type: executor
         executor: << parameters.executor >>
         working_directory: ~/runeq-python/
+        environment:
+            # use the image's Python, not a uv-managed one
+            UV_PYTHON_DOWNLOADS: never
         steps:
             - checkout:
                 path: ~/runeq-python
+            - install_uv
             - run:
                 command: make init lint
 
@@ -40,9 +47,12 @@ jobs:
                 type: executor
         executor: << parameters.executor >>
         working_directory: ~/runeq-python/
+        environment:
+            UV_PYTHON_DOWNLOADS: never
         steps:
             - checkout:
                   path: ~/runeq-python
+            - install_uv
             - run:
                   command: make init test-coverage
                   environment:
@@ -58,9 +68,12 @@ jobs:
                 type: executor
         executor: << parameters.executor >>
         working_directory: ~/runeq-python/
+        environment:
+            UV_PYTHON_DOWNLOADS: never
         steps:
             - checkout:
                 path: ~/runeq-python
+            - install_uv
             - run:
                 name: Build docs
                 command: |
@@ -75,13 +88,16 @@ jobs:
                 type: executor
         executor: << parameters.executor >>
         working_directory: ~/runeq-python/
+        environment:
+            UV_PYTHON_DOWNLOADS: never
         steps:
             - checkout:
                 path: ~/runeq-python
+            - install_uv
             - run:
-                name: Build docs
+                name: Build dist
                 command: |
-                    make init build-dist
+                    make build-dist
                     tar -cvf dist.tar dist/
             - store_artifacts:
                 path: dist.tar
@@ -93,16 +109,16 @@ workflows:
             - lint:
                 matrix:
                     parameters:
-                        executor: ["python3_12"]
+                        executor: ["python3_13"]
             - test:
                 matrix:
                     parameters:
-                        executor: ["python3_8", "python3_9", "python3_10", "python3_11", "python3_12"]
+                        executor: ["python3_10", "python3_11", "python3_12", "python3_13"]
             - docs:
                 matrix:
                     parameters:
-                        executor: ["python3_12"]
+                        executor: ["python3_13"]
             - build-pypi:
                 matrix:
                     parameters:
-                        executor: ["python3_12"]
+                        executor: ["python3_13"]

@@ -36,7 +36,7 @@ Install using pip:
 
 Or directly from source:
 
-   >>> python3 setup.py install
+   >>> pip install .
 
 
 Documentation

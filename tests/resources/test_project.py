@@ -258,7 +258,6 @@ class TestProject(TestCase):
             "started_at": 1630515986.9949625,
             "status": "ACTIVE",
             "type": "SANDBOX",
-            "created_by": "user-id-1",
             "updated_by": "user-id-1",
             "cohorts": [],
         }
@@ -306,7 +305,6 @@ class TestProject(TestCase):
                                 "started_at": 1630515986.9949625,
                                 "status": "ACTIVE",
                                 "type": "SANDBOX",
-                                "created_by": "user-id-1",
                                 "updated_by": "user-id-1",
                                 "cohortList": {"cohorts": []},
                             },

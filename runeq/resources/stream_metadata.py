@@ -2,6 +2,7 @@
 Fetch metadata about streams, including stream types.
 
 """
+
 import datetime
 import json
 from io import StringIO

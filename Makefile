@@ -1,77 +1,70 @@
-VENV_NAME := venv
-VENV_ACTIVATE := $(VENV_NAME)/bin/activate
+.DEFAULT_GOAL := help
 
-.PHONY: clean
-clean:
-	rm -rf build/ dist/ runeq.egg-info/
-	# clean up test/coverage artifacts
-	rm -rf .coverage coverage.xml test-reports/ htmlcov/
-	# clean up docs
-	make -C docs clean
-
-$(VENV_NAME):
-	# Set up virtual environment
-	python3 -m venv --prompt $(shell basename `pwd`) venv
-	. $(VENV_ACTIVATE) && pip install --upgrade pip
+##@ Local Development Setup
 
 .PHONY: init
-init: $(VENV_NAME)
-	# Set up a virtual environment with dev requirements
-	. $(VENV_ACTIVATE) && pip install -r requirements/dev.txt
+init: ## Initialize the project on a local machine (installs dev dependencies). !important
+	uv sync --locked
 
-.PHONY: lint
-lint: black-check isort-check flake8
+.PHONY: clean
+clean: ## Remove build, test, coverage and docs artifacts.
+	rm -rf build/ dist/ *.egg-info/
+	rm -rf .coverage coverage.xml test-reports/ htmlcov/
+	make -C docs clean
 
-.PHONY: flake8
-flake8:
-	. $(VENV_ACTIVATE) && flake8 .
-
-.PHONY: black-check
-black-check:
-	. $(VENV_ACTIVATE) && black --check .
-
-.PHONY: black-format
-black-format:
-	. $(VENV_ACTIVATE) && black .
-
-.PHONY: isort-check
-isort-check:
-	. $(VENV_ACTIVATE) && isort --check .
-
-.PHONY: isort-format
-isort-format:
-	. $(VENV_ACTIVATE) && isort .
-
-.PHONY: format
-format: black-format isort-format ## format code and sort imports
+##@ Run tests.
 
 .PHONY: test
-test:
-	# Run test suite
-	. $(VENV_ACTIVATE) && python3 -m unittest -v -k tests
+test: ## Run unit tests. !important
+	uv run python -m unittest -v -k tests
 
 .PHONY: test-single
-test-single:
-	. $(VENV_ACTIVATE) && python -m unittest -k $(TEST_NAME)
+test-single: ## Run a single test by name. `make test-single TEST_NAME=test_to_run` !important
+	uv run python -m unittest -k $(TEST_NAME)
 
 .PHONY: test-coverage
-test-coverage:
-	# Run tests wth coverage report
-	. $(VENV_ACTIVATE) && coverage run --source runeq -m xmlrunner discover -v -s tests -p '*.py' -o test-reports
-	. $(VENV_ACTIVATE) && coverage report
-	. $(VENV_ACTIVATE) && coverage html
-	. $(VENV_ACTIVATE) && coverage xml
+test-coverage: ## Run unit tests with a coverage report.
+	uv run coverage run --source runeq -m xmlrunner discover -v -s tests -p '*.py' -o test-reports
+	uv run coverage report
+	uv run coverage html
+	uv run coverage xml
+
+##@ Run linters and formatters.
+
+.PHONY: lint
+lint: ## Check formatting and run lint checks. !important
+	uv run ruff format --check .
+	uv run ruff check .
+
+.PHONY: format
+format: ## Format code, sort imports and apply safe lint fixes. !important
+	uv run ruff format .
+	uv run ruff check --fix .
+
+##@ Docs and packaging.
 
 .PHONY: build-docs
-build-docs:
-	# Build docs (as HTML)
-	. $(VENV_ACTIVATE) && make -C docs html
+build-docs: ## Build the docs as HTML.
+	uv run make -C docs html
 
 .PHONY: build-dist
-build-dist:
-	# Build artifact for PyPI
-	. $(VENV_ACTIVATE) && python setup.py sdist bdist_wheel
+build-dist: ## Build the sdist and wheel for PyPI.
+	uv build
 	@echo "====================================="
 	@echo "To push to PyPI, run:"
-	@echo "   python3 -m twine upload dist/*"
+	@echo "   uv publish"
 	@echo "====================================="
+
+##@ Help commands.
+
+.PHONY: help
+help: ## Show this message. !important
+	@echo "Usage: make <target>"
+	@echo "Targets:"
+	@awk 'BEGIN {FS = ":.*?## "} /^##@ / {section=$$0} /^[a-zA-Z_-]+:.*?## .*!important/ {if (section) {print "\n" substr(section, 5); section=""} desc=$$2; sub(/ ?!important/, "", desc); printf "   %-20s %s\n", $$1, desc}' $(MAKEFILE_LIST)
+
+.PHONY: help-all
+help-all: ## Show an exhaustive list of all targets. !important
+	@echo "Usage: make <target>"
+	@echo "Targets:"
+	@awk 'BEGIN {FS = ":.*?## "} /^##@ / {print "\n" substr($$0, 5) } /^[a-zA-Z_-]+:.*?## / {printf "   %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)

@@ -69,7 +69,7 @@ class ItemBase:
 
         """
         if hasattr(self, "name"):
-            return f"{self.__class__.__name__}" f'(id="{self.id}", name="{self.name}")'
+            return f'{self.__class__.__name__}(id="{self.id}", name="{self.name}")'
         else:
             return f'{self.__class__.__name__}(id="{self.id}")'
 
@@ -158,7 +158,7 @@ class ItemSet(ABC, Generic[Item]):
         """
         if type(item) is not self._item_class:
             raise TypeError(
-                f"cannot add {str(item)}; must be type " f"{self._item_class.__name__}"
+                f"cannot add {str(item)}; must be type {self._item_class.__name__}"
             )
 
         self._items[item.id] = item

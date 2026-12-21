@@ -3,6 +3,7 @@ Fetch metadata about organizations. A research lab or clinical site is
 typically represented as an organization.
 
 """
+
 from typing import Iterable, Optional, Type, Union
 
 from .client import GraphClient, global_graph_client

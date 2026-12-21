@@ -1,6 +1,4 @@
-"""Clients for Rune's GraphQL API and V2 Stream API.
-
-"""
+"""Clients for Rune's GraphQL API and V2 Stream API."""
 
 import urllib.parse
 from typing import Dict, Iterator, Union

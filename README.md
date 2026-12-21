@@ -16,7 +16,7 @@ Python 3 Standard Development Kit (SDK) for Rune Lab's Query API: `runeq`
 
 ## Installation
 
-Python 3.8+ is required.
+Python 3.10+ is required.
 
 To install the library using pip:
 
@@ -24,13 +24,16 @@ To install the library using pip:
 
 To install from source:
 
-    python3 setup.py install
+    pip3 install .
 
 ## Development
 
-Initialize a virtual environment, with dev requirements installed:
+Development uses [uv](https://docs.astral.sh/uv/). Create a virtual
+environment (`.venv`) with dev dependencies installed:
 
     make init
+
+Run `make help` to list the available commands.
 
 ### Run tests
     
@@ -41,9 +44,11 @@ Initialize a virtual environment, with dev requirements installed:
     make test-single
 
 
-### Lint
+### Lint and format
 
     make lint
+    # Fix formatting, import order and other auto-fixable issues
+    make format
 
 ### Preview documentation
     
