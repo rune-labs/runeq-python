@@ -177,6 +177,14 @@ class TestSharedSession(TestCase):
                 0.5,
             ),
             ({"timeout": None}, None, DEFAULT_MAX_RETRIES, DEFAULT_BACKOFF_FACTOR),
+            # `runeq configure set` writes every value as a string
+            (
+                {"timeout": "30", "max_retries": "5", "backoff_factor": "0.5"},
+                30.0,
+                5,
+                0.5,
+            ),
+            ({"max_retries": 0}, DEFAULT_TIMEOUT, 0, DEFAULT_BACKOFF_FACTOR),
         ]
         for kwargs, timeout, max_retries, backoff_factor in cases:
             with self.subTest(kwargs=kwargs):
@@ -189,6 +197,43 @@ class TestSharedSession(TestCase):
                 self.assertEqual(session.timeout, timeout)
                 self.assertEqual(retry.total, max_retries)
                 self.assertEqual(retry.backoff_factor, backoff_factor)
+
+    def test_invalid_settings(self):
+        """Invalid timeout and retry settings fail when the config is
+        created, not on the first request."""
+        cases = [
+            {"timeout": 0},
+            {"timeout": -1},
+            {"timeout": "soon"},
+            {"timeout": [1, 2, 3]},
+            {"timeout": [1, 0]},
+            {"timeout": True},
+            {"max_retries": -1},
+            {"max_retries": 1.5},
+            {"max_retries": "three"},
+            {"backoff_factor": -0.5},
+            {"backoff_factor": "slow"},
+        ]
+        for kwargs in cases:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    Config(client_key_id="key", client_access_key="secret", **kwargs)
+
+    def test_forked_process_gets_new_session(self):
+        """A forked child must not reuse or close the parent's pooled
+        connections."""
+        config = Config(client_key_id="key", client_access_key="secret")
+        parent_session = config.http_session
+
+        with mock.patch.object(parent_session, "close") as mock_close:
+            with mock.patch("runeq.config.os.getpid", return_value=-1):
+                child_session = config.http_session
+                self.assertIs(config.http_session, child_session)
+
+                config.reset_http_session()
+
+        self.assertIsNot(child_session, parent_session)
+        mock_close.assert_not_called()
 
     def test_base_config_subclass(self):
         """Custom BaseConfig subclasses get a session with default settings."""

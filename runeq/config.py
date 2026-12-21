@@ -58,6 +58,49 @@ Default path for the config file (yaml formatted)
 """
 
 
+def _parse_number(name, value, minimum=0, allow_minimum=True, integer=False):
+    """
+    Parse a numeric config value. Strings are accepted because
+    ``runeq configure set`` writes every value as a string.
+
+    """
+    if isinstance(value, str):
+        try:
+            value = int(value) if integer else float(value)
+        except ValueError:
+            pass
+
+    valid_type = (int,) if integer else (int, float)
+    if isinstance(value, bool) or not isinstance(value, valid_type):
+        kind = "an integer" if integer else "a number"
+        raise ValueError(f"{name} must be {kind}, got {value!r}")
+
+    if value < minimum or (value == minimum and not allow_minimum):
+        bound = ">=" if allow_minimum else ">"
+        raise ValueError(f"{name} must be {bound} {minimum}, got {value!r}")
+
+    return value
+
+
+def _parse_timeout(value):
+    """
+    Parse a timeout config value: None, a positive number, or a
+    (connect, read) pair of positive numbers.
+
+    """
+    if value is None:
+        return None
+
+    if isinstance(value, (list, tuple)):
+        if len(value) != 2:
+            raise ValueError(
+                f"timeout must be a number or a [connect, read] pair, got {value!r}"
+            )
+        return tuple(_parse_number("timeout", v, allow_minimum=False) for v in value)
+
+    return _parse_number("timeout", value, allow_minimum=False)
+
+
 class BaseConfig:
     """Base class to hold configuration for accessing Rune APIs."""
 
@@ -76,6 +119,7 @@ class BaseConfig:
     backoff_factor = DEFAULT_BACKOFF_FACTOR
 
     _http_session = None
+    _http_session_pid = None
 
     @property
     def http_session(self) -> RuneHTTPSession:
@@ -83,10 +127,13 @@ class BaseConfig:
         HTTP session shared by all API clients that use this config.
 
         The session is created on first access, using the config's timeout
-        and retry settings.
+        and retry settings. A forked child process gets its own session.
 
         """
-        if self._http_session is None:
+        if self._http_session is None or self._http_session_pid != os.getpid():
+            # A forked child must not reuse (or close) the parent's pooled
+            # connections: both processes would share the same sockets.
+            self._http_session_pid = os.getpid()
             self._http_session = build_http_session(
                 timeout=self.timeout,
                 max_retries=self.max_retries,
@@ -103,7 +150,9 @@ class BaseConfig:
 
         """
         if self._http_session is not None:
-            self._http_session.close()
+            # only close a session this process created (see http_session)
+            if self._http_session_pid == os.getpid():
+                self._http_session.close()
             self._http_session = None
 
     def refresh_auth(self) -> bool:
@@ -263,14 +312,13 @@ class Config(BaseConfig):
             self.strive_url = strive_url
 
         if timeout is not _UNSET:
-            # YAML gives us a list for a (connect, read) pair
-            self.timeout = tuple(timeout) if isinstance(timeout, list) else timeout
+            self.timeout = _parse_timeout(timeout)
 
         if max_retries is not None:
-            self.max_retries = max_retries
+            self.max_retries = _parse_number("max_retries", max_retries, integer=True)
 
         if backoff_factor is not None:
-            self.backoff_factor = backoff_factor
+            self.backoff_factor = _parse_number("backoff_factor", backoff_factor)
 
         # pick up any changes to URLs, timeouts or retries
         self.reset_http_session()
