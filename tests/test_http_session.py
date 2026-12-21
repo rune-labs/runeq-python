@@ -11,10 +11,12 @@ import threading
 import time
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, cast
 from unittest import TestCase, mock
 
 import requests
 import urllib3
+from requests.adapters import HTTPAdapter
 
 from runeq import errors
 from runeq.config import BaseConfig, Config
@@ -25,7 +27,12 @@ from runeq.http_session import (
     RuneHTTPSession,
     build_http_session,
 )
-from runeq.resources.client import GraphClient, StreamClient, StriveClient
+from runeq.resources.client import (
+    GraphClient,
+    StreamClient,
+    StriveClient,
+    _SharedSessionTransport,
+)
 from runeq.resources.sleep import get_sleep_metrics
 
 
@@ -38,7 +45,7 @@ class _ScriptedServer(ThreadingHTTPServer):
         """Listen on a free local port."""
         super().__init__(("127.0.0.1", 0), _ScriptedHandler)
         self.lock = threading.Lock()
-        self.responses = []
+        self.responses: list[dict[str, Any]] = []
         self.requests = []
 
 
@@ -50,14 +57,14 @@ class _ScriptedHandler(BaseHTTPRequestHandler):
 
     """
 
-    server: _ScriptedServer
-
     def _handle(self):
         """Record the request and send the next scripted response."""
-        server = self.server
+        server = cast(_ScriptedServer, self.server)
         with server.lock:
             server.requests.append((self.command, self.path))
-            spec = server.responses.pop(0) if server.responses else {"status": 200}
+            spec: dict[str, Any] = (
+                server.responses.pop(0) if server.responses else {"status": 200}
+            )
 
         length = int(self.headers.get("Content-Length") or 0)
         if length:
@@ -142,6 +149,7 @@ class TestSharedSession(TestCase):
         session = config.http_session
         transport = GraphClient(config)._gql_client.transport
 
+        assert isinstance(transport, _SharedSessionTransport)
         transport.connect()
         self.assertIs(transport.session, session)
 
@@ -200,7 +208,9 @@ class TestSharedSession(TestCase):
                     client_key_id="key", client_access_key="secret", **kwargs
                 )
                 session = config.http_session
-                retry = session.get_adapter("https://example.com").max_retries
+                adapter = session.get_adapter("https://example.com")
+                assert isinstance(adapter, HTTPAdapter)
+                retry = adapter.max_retries
 
                 self.assertEqual(session.timeout, timeout)
                 self.assertEqual(retry.total, max_retries)
@@ -390,7 +400,10 @@ class TestRetries(_ServerTestCase):
         """Connection errors are retried for every method, even POST, since
         the request never reached the server."""
         session = build_http_session(max_retries=2, backoff_factor=0)
-        refused = urllib3.exceptions.NewConnectionError(None, "refused")
+        refused = urllib3.exceptions.NewConnectionError(
+            None,  # pyright: ignore[reportArgumentType]
+            "refused",
+        )
 
         with mock.patch(
             "urllib3.connectionpool.HTTPConnectionPool._make_request",

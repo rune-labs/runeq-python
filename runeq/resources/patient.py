@@ -3,7 +3,7 @@ Fetch metadata about patients, including their devices.
 
 """
 
-from typing import Iterable, List, Optional, Type, Union
+from collections.abc import Iterable
 
 from .client import GraphClient, global_graph_client
 from .common import ItemBase, ItemSet
@@ -112,7 +112,7 @@ class DeviceSet(ItemSet[Device]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -203,7 +203,7 @@ class Patient(ItemBase):
             if device.id == device_id:
                 return device
 
-        raise ValueError("Device not found with id: %s" % device_id)
+        raise ValueError(f"Device not found with id: {device_id}")
 
     def to_dict(self) -> dict:
         """
@@ -229,7 +229,7 @@ class PatientSet(ItemSet[Patient]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -250,7 +250,7 @@ class PatientSet(ItemSet[Patient]):
         return all_devices
 
 
-def get_patient(patient_id: str, client: Optional[GraphClient] = None) -> Patient:
+def get_patient(patient_id: str, client: GraphClient | None = None) -> Patient:
     """
     Get the patient with the specified patient ID.
 
@@ -320,7 +320,7 @@ def get_patient(patient_id: str, client: Optional[GraphClient] = None) -> Patien
     return Patient(devices=device_set, **patient_attrs)
 
 
-def get_all_patients(client: Optional[GraphClient] = None) -> PatientSet:
+def get_all_patients(client: GraphClient | None = None) -> PatientSet:
     """
     Get a set of all patients the user has access to.
 
@@ -415,9 +415,9 @@ def get_all_patients(client: Optional[GraphClient] = None) -> PatientSet:
 
 
 def get_device(
-    patient: Union[Patient, str],
+    patient: Patient | str,
     device_id: str,
-    client: Optional[GraphClient] = None,
+    client: GraphClient | None = None,
 ) -> Device:
     """
     Get a patient's device, by the device ID.
@@ -433,15 +433,15 @@ def get_device(
             API. Otherwise, the global GraphClient is used.
 
     """
-    if type(patient) is str:
+    if isinstance(patient, str):
         patient = get_patient(patient_id=patient, client=client)
 
     return patient.device(device_id=device_id)
 
 
 def get_patient_devices(
-    patient: Union[Patient, str],
-    client: Optional[GraphClient] = None,
+    patient: Patient | str,
+    client: GraphClient | None = None,
 ) -> DeviceSet:
     """
     Get all devices for a patient.
@@ -456,15 +456,15 @@ def get_patient_devices(
             API. Otherwise, the global GraphClient is used.
 
     """
-    if type(patient) is str:
+    if isinstance(patient, str):
         patient = get_patient(patient_id=patient, client=client)
 
     return patient.devices
 
 
 def get_all_devices(
-    patients: Union[PatientSet, List[str]] = None,
-    client: Optional[GraphClient] = None,
+    patients: PatientSet | list[str] | None = None,
+    client: GraphClient | None = None,
 ) -> DeviceSet:
     """
     Get a set of all devices belonging to a set of patients. If a specific
@@ -480,7 +480,7 @@ def get_all_devices(
     if not patients:
         return get_all_patients(client=client).devices
 
-    if type(patients) is list:
+    if isinstance(patients, list):
         all_devices = DeviceSet()
 
         for patient_id in patients:

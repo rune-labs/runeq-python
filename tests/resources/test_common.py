@@ -3,7 +3,6 @@ Tests for common base classes.
 
 """
 
-from typing import List, Type
 from unittest import TestCase
 
 from runeq.resources.common import ItemBase, ItemSet
@@ -45,7 +44,7 @@ class PatientItemSet(ItemSet[PatientItem]):
 
     """
 
-    def __init__(self, items: List[PatientItem] = []):
+    def __init__(self, items: list[PatientItem] = []):
         """
         Initializes PatientItemSet
 
@@ -53,7 +52,7 @@ class PatientItemSet(ItemSet[PatientItem]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -214,7 +213,7 @@ class TestItemSet(TestCase):
         new_stream = StreamItem(id="stream1_id")
 
         with self.assertRaisesRegex(TypeError, "must be type PatientItem"):
-            patient_set.add(new_stream)
+            patient_set.add(new_stream)  # pyright: ignore[reportArgumentType]
 
     def test_update(self):
         """
@@ -245,7 +244,7 @@ class TestItemSet(TestCase):
 
         # Test raises TypeError when adding ItemSets with different types
         with self.assertRaisesRegex(TypeError, "cannot update with PatientItem"):
-            OrgSet().update(patient_set)
+            OrgSet().update(patient_set)  # pyright: ignore[reportArgumentType]
 
     def test_remove(self):
         """

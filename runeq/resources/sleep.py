@@ -4,7 +4,6 @@ Query sleep data directly from the Strive API.
 """
 
 from datetime import date, timedelta
-from typing import Dict, List, Optional
 
 from .client import StriveClient, global_strive_client
 
@@ -13,8 +12,8 @@ def get_sleep_metrics(
     patient_id: str,
     start_date: date,
     end_date: date,
-    client: Optional[StriveClient] = None,
-) -> List[Dict]:
+    client: StriveClient | None = None,
+) -> list[dict]:
     """Fetch sleep metrics for a patient.
 
     Data is fetched from the Strive API in segments of 30 days at a time. A

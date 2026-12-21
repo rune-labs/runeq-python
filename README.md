@@ -44,9 +44,12 @@ Run `make help` to list the available commands.
     make test-single
 
 
-### Lint and format
+### Lint, format and type check
 
+    # ruff format/lint checks and pyright
     make lint
+    # pyright only
+    make pyright
     # Fix formatting, import order and other auto-fixable issues
     make format
 

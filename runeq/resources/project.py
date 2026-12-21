@@ -3,7 +3,7 @@ Fetch metadata about projects.
 
 """
 
-from typing import Iterable, Optional, Type
+from collections.abc import Iterable
 
 from .client import GraphClient, global_graph_client
 from .common import ItemBase, ItemSet
@@ -21,8 +21,8 @@ class ProjectPatientMetadata(ItemBase):
         self,
         id: str,
         project_code_name: str,
-        start_time: Optional[float],
-        end_time: Optional[float],
+        start_time: float | None,
+        end_time: float | None,
         updated_at: float,
         created_at: float,
         created_by: str,
@@ -97,7 +97,7 @@ class ProjectPatientMetadataSet(ItemSet[ProjectPatientMetadata]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -174,7 +174,7 @@ class CohortSet(ItemSet[Cohort]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -281,7 +281,7 @@ class ProjectSet(ItemSet[Project]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -289,7 +289,7 @@ class ProjectSet(ItemSet[Project]):
         return Project
 
 
-def get_project(project_id: str, client: Optional[GraphClient] = None) -> Project:
+def get_project(project_id: str, client: GraphClient | None = None) -> Project:
     """
     Get the project with the specified ID.
 
@@ -346,7 +346,7 @@ def get_project(project_id: str, client: Optional[GraphClient] = None) -> Projec
     return Project(**project_attrs)
 
 
-def get_projects(client: Optional[GraphClient] = None) -> ProjectSet:
+def get_projects(client: GraphClient | None = None) -> ProjectSet:
     """
     Get all the projects that the current user has access to.
 
@@ -424,7 +424,7 @@ def get_projects(client: Optional[GraphClient] = None) -> ProjectSet:
 
 def get_project_patients(
     project_id: str,
-    client: Optional[GraphClient] = None,
+    client: GraphClient | None = None,
 ) -> ProjectPatientMetadataSet:
     """
     Get all patients in a project.
@@ -528,7 +528,7 @@ def get_project_patients(
 
 def get_cohort_patients(
     cohort_id: str,
-    client: Optional[GraphClient] = None,
+    client: GraphClient | None = None,
 ) -> ProjectPatientMetadataSet:
     """
     Get all patients in a cohort.
@@ -582,7 +582,7 @@ def get_cohort_patients(
             cursor_input=cursor_input,
         )
 
-        cohort_patient_list = result.get("cohort").get("cohortPatientList", {})
+        cohort_patient_list = result["cohort"].get("cohortPatientList", {})
         cohort_patients = cohort_patient_list.get("cohortPatients", [])
 
         # Fetch the cohort organization id and normalize it

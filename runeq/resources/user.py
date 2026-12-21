@@ -3,8 +3,6 @@ Fetch metadata about Rune platform users.
 
 """
 
-from typing import Optional
-
 from .client import GraphClient, global_graph_client
 from .common import ItemBase
 
@@ -69,7 +67,7 @@ class User(ItemBase):
         return user_id
 
 
-def get_current_user(client: Optional[GraphClient] = None) -> User:
+def get_current_user(client: GraphClient | None = None) -> User:
     """
     Get information about the current user (based on the API credentials).
 

@@ -20,7 +20,7 @@ of user data. **We recommend using this module to query StrivePD Events, wheneve
 """
 
 import json
-from typing import Iterable, Optional, Type
+from collections.abc import Iterable
 
 import pandas as pd
 
@@ -40,11 +40,11 @@ class Event(ItemBase):
         id: str,
         patient_id: str,
         start_time: float,
-        end_time: Optional[float],
+        end_time: float | None,
         classification: dict,
         display_name: str,
-        payload: Optional[dict] = None,
-        method: Optional[str] = None,
+        payload: dict | None = None,
+        method: str | None = None,
         **attributes,
     ):
         """
@@ -126,7 +126,7 @@ class EventSet(ItemSet[Event]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -233,8 +233,8 @@ def _iter_events(
     patient_id: str,
     start_time: _time_type,
     end_time: _time_type,
-    include_filters: Optional[list] = None,
-    client: Optional[GraphClient] = None,
+    include_filters: list | None = None,
+    client: GraphClient | None = None,
 ):
     """Query events for a patient and iterate over the results.
     Formats each event as kwargs that can be passed to Event.
@@ -311,8 +311,8 @@ def get_patient_events(
     patient_id: str,
     start_time: _time_type,
     end_time: _time_type,
-    include_filters: Optional[list] = None,
-    client: Optional[GraphClient] = None,
+    include_filters: list | None = None,
+    client: GraphClient | None = None,
 ) -> EventSet:
     """Fetch a patient's Events, in an optional time range.
 
@@ -340,7 +340,7 @@ def get_patient_activity_events(
     patient_id: str,
     start_time: _time_type,
     end_time: _time_type,
-    client: Optional[GraphClient] = None,
+    client: GraphClient | None = None,
 ) -> EventSet:
     """Fetch a patient's activity Events.
 
@@ -369,7 +369,7 @@ def get_patient_medication_events(
     patient_id: str,
     start_time: _time_type,
     end_time: _time_type,
-    client: Optional[GraphClient] = None,
+    client: GraphClient | None = None,
 ) -> EventSet:
     """Fetch a patient's medication Events, as recorded through
     the StrivePD app.
@@ -405,7 +405,7 @@ def get_patient_symptom_events(
     patient_id: str,
     start_time: _time_type,
     end_time: _time_type,
-    client: Optional[GraphClient] = None,
+    client: GraphClient | None = None,
 ) -> EventSet:
     """Fetch a patient's symptom Events, as recorded through
     the StrivePD app.
@@ -431,7 +431,7 @@ def get_patient_wellbeing_events(
     patient_id: str,
     start_time: _time_type,
     end_time: _time_type,
-    client: Optional[GraphClient] = None,
+    client: GraphClient | None = None,
 ) -> EventSet:
     """Fetch a patient's wellbeing Events, as recorded through
     the StrivePD app.

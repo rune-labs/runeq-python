@@ -32,9 +32,14 @@ test-coverage: ## Run unit tests with a coverage report.
 ##@ Run linters and formatters.
 
 .PHONY: lint
-lint: ## Check formatting and run lint checks. !important
+lint: ## Check formatting, run lint checks and pyright. !important
 	uv run ruff format --check .
 	uv run ruff check .
+	uv run pyright
+
+.PHONY: pyright
+pyright: ## Run pyright type checks. !important
+	uv run pyright
 
 .PHONY: format
 format: ## Format code, sort imports and apply safe lint fixes. !important

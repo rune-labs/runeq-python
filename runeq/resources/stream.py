@@ -3,7 +3,8 @@ Query data directly from the V2 Stream API.
 
 """
 
-from typing import Iterable, Iterator, Literal, Optional, Union
+from collections.abc import Iterable, Iterator
+from typing import Literal
 
 from .client import StreamClient, global_stream_client
 from .internal import _time_type, _time_type_to_unix_secs
@@ -11,19 +12,19 @@ from .internal import _time_type, _time_type_to_unix_secs
 
 def get_stream_data(
     stream_id: str,
-    start_time: Optional[_time_type] = None,
-    start_time_ns: Optional[int] = None,
-    end_time: Optional[_time_type] = None,
-    end_time_ns: Optional[int] = None,
-    format: Optional[str] = "csv",
-    limit: Optional[int] = None,
-    page_token: Optional[str] = None,
-    timestamp: Optional[str] = "iso",
-    timezone: Optional[int] = None,
-    timezone_name: Optional[str] = None,
-    translate_enums: Optional[bool] = True,
-    client: Optional[StreamClient] = None,
-) -> Iterator[Union[str, dict]]:
+    start_time: _time_type | None = None,
+    start_time_ns: int | None = None,
+    end_time: _time_type | None = None,
+    end_time_ns: int | None = None,
+    format: str | None = "csv",
+    limit: int | None = None,
+    page_token: str | None = None,
+    timestamp: str | None = "iso",
+    timezone: int | None = None,
+    timezone_name: str | None = None,
+    translate_enums: bool | None = True,
+    client: StreamClient | None = None,
+) -> Iterator[str | dict]:
     """
     Fetch raw data for a stream.
 
@@ -96,19 +97,19 @@ def get_stream_data(
 
 
 def get_stream_availability(
-    stream_ids: Union[str, Iterable[str]],
+    stream_ids: str | Iterable[str],
     start_time: _time_type,
     end_time: _time_type,
     resolution: int,
-    batch_operation: Optional[str] = None,
-    format: Optional[str] = "csv",
-    limit: Optional[int] = None,
-    page_token: Optional[str] = None,
-    timestamp: Optional[str] = "iso",
-    timezone: Optional[int] = None,
-    timezone_name: Optional[str] = None,
-    client: Optional[StreamClient] = None,
-) -> Iterator[Union[str, dict]]:
+    batch_operation: str | None = None,
+    format: str | None = "csv",
+    limit: int | None = None,
+    page_token: str | None = None,
+    timestamp: str | None = "iso",
+    timezone: int | None = None,
+    timezone_name: str | None = None,
+    client: StreamClient | None = None,
+) -> Iterator[str | dict]:
     """
     Fetch the availability of 1 or multiple streams. When multiple stream
     IDs are specified, this fetches the availability of **all** or **any**
@@ -201,7 +202,7 @@ def get_stream_daily_aggregate(
     start_time: _time_type,
     resolution: int,
     n_days: int,
-    client: Optional[StreamClient] = None,
+    client: StreamClient | None = None,
 ) -> dict:
     """
     Returns stream data that represents an average aggregated day divided into intervals.
@@ -250,10 +251,10 @@ def get_stream_aggregate_window(
     end_time: _time_type,
     resolution: int,
     aggregate_function: Literal["sum", "mean"],
-    timestamp: Optional[str] = "iso",
-    timezone: Optional[int] = None,
-    timezone_name: Optional[str] = None,
-    client: Optional[StreamClient] = None,
+    timestamp: str | None = "iso",
+    timezone: int | None = None,
+    timezone_name: str | None = None,
+    client: StreamClient | None = None,
 ) -> dict:
     """
     Returns downsampled data into windows of resolution seconds and applies the

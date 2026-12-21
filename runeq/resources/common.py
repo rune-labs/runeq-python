@@ -5,7 +5,8 @@ Common utilities and base classes.
 
 from abc import ABC, abstractmethod
 from collections import OrderedDict
-from typing import Any, Dict, Generic, Iterable, Iterator, List, Type, TypeVar, Union
+from collections.abc import Iterable, Iterator
+from typing import Any, Generic, TypeVar
 
 import pandas as pd
 
@@ -68,8 +69,9 @@ class ItemBase:
         Format the item representation.
 
         """
-        if hasattr(self, "name"):
-            return f'{self.__class__.__name__}(id="{self.id}", name="{self.name}")'
+        name = getattr(self, "name", None)
+        if name is not None:
+            return f'{self.__class__.__name__}(id="{self.id}", name="{name}")'
         else:
             return f'{self.__class__.__name__}(id="{self.id}")'
 
@@ -91,7 +93,7 @@ class ItemSet(ABC, Generic[Item]):
     """
 
     # The Items in this set. Maps id to item.
-    _items: Dict[str, Item]
+    _items: dict[str, Item]
 
     def __init__(self, items: Iterable[Item] = ()):
         """
@@ -125,7 +127,7 @@ class ItemSet(ABC, Generic[Item]):
 
     @property
     @abstractmethod
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -178,13 +180,13 @@ class ItemSet(ABC, Generic[Item]):
 
             self._items[item.id] = item
 
-    def remove(self, *items: Union[str, Item]):
+    def remove(self, *items: str | Item):
         """
         Remove item(s) from this set.
 
         """
         for item in items:
-            if type(item) is str:
+            if isinstance(item, str):
                 # item is an id
                 self._items.pop(item, None)
             else:
@@ -216,7 +218,7 @@ class ItemSet(ABC, Generic[Item]):
         items_str = "".join(item_strs)
         return f"{type(self).__name__} {{\n{items_str}}}"
 
-    def to_list(self) -> List[dict]:
+    def to_list(self) -> list[dict]:
         """
         List of all the items in the set. Each item is formatted as a
         dictionary, using the item's `to_dict()` method.

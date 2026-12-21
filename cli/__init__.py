@@ -37,6 +37,7 @@ def _get_config() -> dict:
     if not os.path.exists(filepath):
         return {}
 
+    values = None
     try:
         with open(filepath) as f:
             values = yaml.safe_load(f)
@@ -51,8 +52,8 @@ def _get_config() -> dict:
     # If the contents of the config file are not a dictionary, ask the user
     # if they want to overwrite the contents.
     prompt = (
-        "Detected invalid contents in the config file ({})\nWould you like to "
-        "reset the contents?".format(filepath)
+        f"Detected invalid contents in the config file ({filepath})\nWould you like to "
+        "reset the contents?"
     )
     if not click.confirm(click.style(prompt, fg="red")):
         raise click.Abort()
@@ -127,7 +128,7 @@ def get(key):
 
     if not key:
         for k in sorted(config):
-            print("{}: {}".format(k, config[k]))
+            print(f"{k}: {config[k]}")
     else:
         for k in key:
             print("{}: {}".format(k, config.get(k, "")))

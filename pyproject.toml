@@ -39,6 +39,10 @@ runeq = "cli:cli"
 [dependency-groups]
 dev = [
     "coverage==7.13.1",
+    "pandas-stubs==2.3.3.260113",
+    "pyright[nodejs]==1.1.414",
+    "types-PyYAML==6.0.12.20261220",
+    "types-requests==2.33.0.20261030",
     "ruff==0.17.6",
     "unittest-xml-reporting==3.2.0",
     { include-group = "docs" },
@@ -61,9 +65,8 @@ target-version = "py310"
 extend-exclude = ["examples"]
 
 [tool.ruff.lint]
-# Same checks as the flake8 + isort setup this replaces: pycodestyle and
-# pyflakes, with import sorting enforced.
-select = ["E", "W", "F", "I"]
+# pycodestyle, pyflakes, import sorting and pyupgrade (Python 3.10+ syntax).
+select = ["E", "W", "F", "I", "UP"]
 ignore = [
     # imports after module docstrings/setup code (e.g. docs/conf.py)
     "E402",
@@ -73,3 +76,7 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["runeq", "cli", "tests"]
+
+[tool.pyright]
+include = ["runeq", "cli", "tests"]
+pythonVersion = "3.10"

@@ -1,7 +1,7 @@
 """Clients for Rune's GraphQL API and V2 Stream API."""
 
 import urllib.parse
-from typing import Dict, Iterator, Union
+from collections.abc import Iterator
 
 import requests
 from gql import Client as GQLClient
@@ -56,7 +56,7 @@ class _SharedSessionTransport(RequestsHTTPTransport):
 class StriveClient:
     """Rune Strive client to query strive data."""
 
-    config: BaseConfig = None
+    config: BaseConfig
 
     def __init__(self, config: BaseConfig):
         """Initialize the Strive API Client."""
@@ -101,7 +101,7 @@ class GraphClient:
     """Rune GraphQL Client to query stream metadata."""
 
     # Configuration details for the graph client.
-    config: BaseConfig = None
+    config: BaseConfig
 
     # The GraphQL client.
     _gql_client: GQLClient
@@ -122,7 +122,7 @@ class GraphClient:
         )
         self._gql_client = GQLClient(transport=transport)
 
-    def execute(self, statement: str, **variables) -> Dict:
+    def execute(self, statement: str, **variables) -> dict:
         """Execute a GraphQL query against the API.
 
         Requests are retried after connection errors, timeouts, 429 and 5xx
@@ -130,25 +130,18 @@ class GraphClient:
         than once and must be safe to repeat.
 
         """
-        for i in range(2):
-            try:
-                return self._gql_client.execute(
-                    gql(statement),
-                    variable_values=variables,
-                )
-            except Exception:
-                # The GraphQL client doesn't give us a good way to check
-                # specifically for auth errors. After any error, try
-                # refreshing auth credentials & repeat the GraphQL request
-                if i > 0:
-                    raise
+        try:
+            return self._gql_client.execute(gql(statement), variable_values=variables)
+        except Exception:
+            # The GraphQL client doesn't give us a good way to check
+            # specifically for auth errors. After any error, try
+            # refreshing auth credentials & repeat the GraphQL request
+            if not self.config.refresh_auth():
+                raise
 
-                refreshed = self.config.refresh_auth()
-                if refreshed:
-                    # recreate the gql client, to pick up new headers
-                    self._set_gql_client()
-                else:
-                    raise
+        # recreate the gql client, to pick up new headers
+        self._set_gql_client()
+        return self._gql_client.execute(gql(statement), variable_values=variables)
 
 
 class StreamClient:
@@ -158,7 +151,7 @@ class StreamClient:
     HEADER_NEXT_PAGE = "X-Rune-Next-Page-Token"
 
     # Configuration details for the stream client.
-    config: BaseConfig = None
+    config: BaseConfig
 
     def __init__(self, config: BaseConfig):
         """Initialize the Stream API Client."""
@@ -183,7 +176,7 @@ class StreamClient:
         url = urllib.parse.urljoin(self.config.stream_url, path)
         return self._get(url, params)
 
-    def get_data(self, path: str, **params) -> Iterator[Union[str, dict]]:
+    def get_data(self, path: str, **params) -> Iterator[str | dict]:
         """Makes request(s) to an endpoint of the V2 Stream API. Iterates over
         responses, following pagination headers until all data has been
         fetched.
@@ -230,19 +223,17 @@ class StreamClient:
         shared HTTP session. On any other 400-range status code, refreshes auth
         tokens and tries the request again (if refresh was successful).
         """
-        for i in range(2):
-            r = self.config.http_session.get(
-                url, headers=self.config.auth_headers, params=params
-            )
+        r = self._send_get(url, params)
+        if (
+            not r.ok
+            and 400 <= r.status_code < 500
+            and r.status_code != 429
+            and self.config.refresh_auth()
+        ):
+            r = self._send_get(url, params)
 
-            if r.ok:
-                return r
-            elif i < 1 and 400 <= r.status_code < 500 and r.status_code != 429:
-                refreshed = self.config.refresh_auth()
-                if not refreshed:
-                    break
-            else:
-                break
+        if r.ok:
+            return r
 
         # When possible, the API returns details about what went wrong in
         # the json body of the response. Incorporate that detail into the error
@@ -255,7 +246,15 @@ class StreamClient:
         if "error" in data:
             raise errors.APIError(r.status_code, data["error"])
 
+        # r.ok is False, so this always raises
         r.raise_for_status()
+        raise AssertionError("unreachable")
+
+    def _send_get(self, url, params) -> requests.Response:
+        """Send a GET request with the current auth headers."""
+        return self.config.http_session.get(
+            url, headers=self.config.auth_headers, params=params
+        )
 
 
 def initialize(*args, **kwargs):
