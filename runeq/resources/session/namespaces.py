@@ -273,6 +273,7 @@ class StreamMetadataNamespace:
         timestamp: str | None = "iso",
         timezone: int | None = None,
         translate_enums: bool | None = True,
+        measurement_duration_ns: int | None = None,
     ) -> pd.DataFrame:
         return get_stream_dataframe(
             stream_ids,
@@ -285,6 +286,7 @@ class StreamMetadataNamespace:
             timestamp=timestamp,
             timezone=timezone,
             translate_enums=translate_enums,
+            measurement_duration_ns=measurement_duration_ns,
             stream_client=self.stream_client,
             graph_client=self.graph_client,
         )

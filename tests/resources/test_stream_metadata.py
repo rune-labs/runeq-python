@@ -3,7 +3,6 @@ Tests for fetching stream metadata.
 
 """
 
-import copy
 import json
 from unittest import TestCase, mock
 
@@ -20,6 +19,60 @@ from runeq.resources.stream_metadata import (
     get_stream_dataframe,
     get_stream_metadata,
 )
+
+
+def _stream_response(stream_id: str) -> dict:
+    """Return a streamListByIds stream for a duration stream."""
+    return {
+        "id": stream_id,
+        "created_at": 1655226140.508,
+        "algorithm": "a1",
+        "device_id": "patient-p1,device-d1",
+        "patient_id": "p1",
+        "streamType": {
+            "id": "duration",
+            "name": "Duration",
+            "description": "Duration over time.",
+            "shape": {
+                "dimensions": [
+                    {
+                        "id": "time",
+                        "data_type": "timestamp",
+                        "quantity_name": "Time",
+                        "quantity_abbrev": "t",
+                        "unit_name": "Seconds",
+                        "unit_abbrev": "s",
+                    },
+                    {
+                        "id": "duration",
+                        "data_type": "sfloat",
+                        "quantity_name": "Duration",
+                        "quantity_abbrev": "Duration",
+                        "unit_name": "Seconds",
+                        "unit_abbrev": "s",
+                    },
+                ]
+            },
+        },
+        "min_time": 1648231560,
+        "max_time": 1648234860,
+    }
+
+
+def _stream_list_pages(n_streams: int) -> list[dict]:
+    """Return graph responses for streams "0".."n-1", 100 streams per query."""
+    return [
+        {
+            "streamListByIds": {
+                "pageInfo": {"endCursor": None},
+                "streams": [
+                    _stream_response(str(i))
+                    for i in range(start, min(start + 100, n_streams))
+                ],
+            }
+        }
+        for start in range(0, n_streams, 100)
+    ]
 
 
 class TestDimension(TestCase):
@@ -459,67 +512,7 @@ class TestStreamMetadata(TestCase):
 
         """
         self.mock_graph_client.execute = mock.Mock()
-
-        stream_resp = {
-            "created_at": 1655226140.508,
-            "algorithm": "a1",
-            "device_id": "patient-p1,device-d1",
-            "patient_id": "p1",
-            "streamType": {
-                "id": "duration",
-                "name": "Duration",
-                "description": "Duration over time.",
-                "shape": {
-                    "dimensions": [
-                        {
-                            "id": "time",
-                            "data_type": "timestamp",
-                            "quantity_name": "Time",
-                            "quantity_abbrev": "t",
-                            "unit_name": "Seconds",
-                            "unit_abbrev": "s",
-                        },
-                        {
-                            "id": "duration",
-                            "data_type": "sfloat",
-                            "quantity_name": "Duration",
-                            "quantity_abbrev": "Duration",
-                            "unit_name": "Seconds",
-                            "unit_abbrev": "s",
-                        },
-                    ]
-                },
-            },
-            "min_time": 1648231560,
-            "max_time": 1648234860,
-        }
-
-        first_hundred_streams = []
-        for i in range(100):
-            resp = copy.deepcopy(stream_resp)
-            resp["id"] = str(i)
-            first_hundred_streams.append(resp)
-
-        next_fifty_streams = []
-        for i in range(100, 150):
-            resp = copy.deepcopy(stream_resp)
-            resp["id"] = str(i)
-            next_fifty_streams.append(resp)
-
-        self.mock_graph_client.execute.side_effect = [
-            {
-                "streamListByIds": {
-                    "pageInfo": {"endCursor": None},
-                    "streams": first_hundred_streams,
-                }
-            },
-            {
-                "streamListByIds": {
-                    "pageInfo": {"endCursor": None},
-                    "streams": next_fifty_streams,
-                }
-            },
-        ]
+        self.mock_graph_client.execute.side_effect = _stream_list_pages(150)
 
         streams = get_stream_metadata(
             stream_ids=[str(i) for i in range(150)], client=self.mock_graph_client
@@ -1097,6 +1090,75 @@ class TestStreamMetadata(TestCase):
             },
             json.loads(stream_df.to_json()),
         )
+
+    def test_get_stream_dataframe_over_hundred_streams(self):
+        """
+        Test get_stream_dataframe for >100 streams, with and without
+        filtering by measurement duration.
+
+        """
+        stream_ids = [str(i) for i in range(150)]
+        # Each stream has two native 1-minute rows and one 30-minute aggregate.
+        stream_csv = """time,duration,measurement_duration_ns
+2022-07-28T14:00:00Z,1.0,60000000000
+2022-07-28T14:01:00Z,2.0,60000000000
+2022-07-28T14:00:00Z,1.5,1800000000000"""
+
+        cases = [
+            (None, 450, {60000000000, 1800000000000}),
+            (60000000000, 300, {60000000000}),
+            (5000000000, 0, set()),
+        ]
+        for measurement_duration_ns, n_rows, durations in cases:
+            with self.subTest(measurement_duration_ns=measurement_duration_ns):
+                self.mock_graph_client.execute = mock.Mock(
+                    side_effect=_stream_list_pages(150)
+                )
+                self.mock_stream_client.get_data = mock.Mock(
+                    side_effect=lambda *_, **__: iter([stream_csv])
+                )
+
+                stream_df = get_stream_dataframe(
+                    stream_ids=stream_ids,
+                    measurement_duration_ns=measurement_duration_ns,
+                    stream_client=self.mock_stream_client,
+                    graph_client=self.mock_graph_client,
+                )
+
+                batch_sizes = [
+                    len(call.kwargs["stream_ids"])
+                    for call in self.mock_graph_client.execute.call_args_list
+                ]
+                self.assertEqual([100, 50], batch_sizes)
+                self.assertEqual(150, self.mock_stream_client.get_data.call_count)
+                self.assertEqual(n_rows, len(stream_df))
+                self.assertEqual(list(range(n_rows)), list(stream_df.index))
+                self.assertEqual(durations, set(stream_df["measurement_duration_ns"]))
+
+    def test_get_stream_dataframe_no_streams(self):
+        """
+        Test get_stream_dataframe returns an empty dataframe for no streams.
+
+        """
+        self.mock_graph_client.execute = mock.Mock()
+        self.mock_stream_client.get_data = mock.Mock()
+
+        cases = {
+            "set": lambda: StreamMetadataSet().get_stream_dataframe(
+                stream_client=self.mock_stream_client
+            ),
+            "module": lambda: get_stream_dataframe(
+                stream_ids=[],
+                stream_client=self.mock_stream_client,
+                graph_client=self.mock_graph_client,
+            ),
+        }
+        for name, get_df in cases.items():
+            with self.subTest(name):
+                self.assertTrue(get_df().empty)
+
+        self.mock_graph_client.execute.assert_not_called()
+        self.mock_stream_client.get_data.assert_not_called()
 
     def test_get_stream_dataframe_dicts(self):
         """

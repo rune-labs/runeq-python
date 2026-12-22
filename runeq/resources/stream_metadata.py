@@ -352,6 +352,7 @@ class StreamMetadata(ItemBase):
         timestamp: str | None = "iso",
         timezone: int | None = None,
         translate_enums: bool | None = True,
+        measurement_duration_ns: int | None = None,
         stream_client: StreamClient | None = None,
     ) -> pd.DataFrame:
         """
@@ -385,6 +386,12 @@ class StreamMetadata(ItemBase):
             translate_enums: If True, enum values are returned as their string
                 representation. Otherwise, enums are returned as integer
                 values.
+            measurement_duration_ns: If specified, only rows with this
+                measurement duration (in nanoseconds) are returned. Use it to
+                drop rows the backend aggregated over longer windows, e.g.
+                60_000_000_000 keeps only 1-minute rows. Rows are filtered
+                after they are fetched, so ``limit`` counts rows before
+                filtering.
             stream_client: If specified, this client is used to fetch data
                 from the API. Otherwise, the global StreamClient is used.
 
@@ -408,6 +415,10 @@ class StreamMetadata(ItemBase):
             all_stream_dfs.append(pd.read_csv(StringIO(cast(str, resp)), sep=","))
 
         stream_df = pd.concat(all_stream_dfs, axis=0, ignore_index=True)
+        if measurement_duration_ns is not None:
+            stream_df = stream_df[
+                stream_df["measurement_duration_ns"] == measurement_duration_ns
+            ].reset_index(drop=True)
 
         # Convert "dict" dimensions to native dicts (from strings)
         for dim in self.stream_type.dimensions:
@@ -562,12 +573,14 @@ class StreamMetadataSet(ItemSet[StreamMetadata]):
         timestamp: str | None = "iso",
         timezone: int | None = None,
         translate_enums: bool | None = True,
+        measurement_duration_ns: int | None = None,
         stream_client: StreamClient | None = None,
     ) -> pd.DataFrame:
         """
         Get raw data for all streams in the collection, as an enriched Pandas
         dataframe. The dataframe includes columns with metadata for each
         stream.
+        Returns an empty dataframe if the collection is empty.
 
         Args:
             start_time: Start time for the query, provided as a unix timestamp
@@ -594,6 +607,12 @@ class StreamMetadataSet(ItemSet[StreamMetadata]):
             translate_enums: If True, enum values are returned as their string
                 representation. Otherwise, enums are returned as integer
                 values.
+            measurement_duration_ns: If specified, only rows with this
+                measurement duration (in nanoseconds) are returned. Use it to
+                drop rows the backend aggregated over longer windows, e.g.
+                60_000_000_000 keeps only 1-minute rows. Rows are filtered
+                after they are fetched, so ``limit`` counts rows before
+                filtering.
             stream_client: If specified, this client is used to fetch data
                 from the API. Otherwise, the global StreamClient is used.
 
@@ -610,9 +629,13 @@ class StreamMetadataSet(ItemSet[StreamMetadata]):
                 timestamp=timestamp,
                 timezone=timezone,
                 translate_enums=translate_enums,
+                measurement_duration_ns=measurement_duration_ns,
                 stream_client=stream_client,
             )
             all_stream_dfs.append(stream_df)
+
+        if not all_stream_dfs:
+            return pd.DataFrame()
 
         return pd.concat(all_stream_dfs, axis=0, ignore_index=True)
 
@@ -947,11 +970,15 @@ def get_stream_dataframe(
     timestamp: str | None = "iso",
     timezone: int | None = None,
     translate_enums: bool | None = True,
+    measurement_duration_ns: int | None = None,
     stream_client: StreamClient | None = None,
     graph_client: GraphClient | None = None,
 ) -> pd.DataFrame:
     """
     Get stream(s) as enriched dataframe with stream data and metadata.
+    Any number of stream IDs can be passed: metadata is fetched in batches
+    of 100 and data is fetched one stream at a time. Returns an empty
+    dataframe if stream_ids is empty.
 
     Args:
         stream_ids: 1 or multiple stream IDs
@@ -978,6 +1005,11 @@ def get_stream_dataframe(
             If omitted, the timezone is UTC.
         translate_enums: If True, enum values are returned as their string
             representation. Otherwise, enums are returned as integer values.
+        measurement_duration_ns: If specified, only rows with this measurement
+            duration (in nanoseconds) are returned. Use it to drop rows the
+            backend aggregated over longer windows, e.g. 60_000_000_000 keeps
+            only 1-minute rows. Rows are filtered after they are fetched, so
+            ``limit`` counts rows before filtering.
         stream_client: If specified, this client is used to fetch data from the
             API. Otherwise, the global StreamClient is used.
         graph_client: If specified, this client is used to fetch metadata from
@@ -999,6 +1031,7 @@ def get_stream_dataframe(
         timestamp=timestamp,
         timezone=timezone,
         translate_enums=translate_enums,
+        measurement_duration_ns=measurement_duration_ns,
         stream_client=stream_client,
     )
 
