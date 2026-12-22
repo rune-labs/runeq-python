@@ -577,6 +577,33 @@ class TestEvent(TestCase):
                     "payload.name": ["Boxing", None],
                 },
             ),
+            (
+                "empty nested object",
+                [
+                    self._make_event(
+                        "e1", 100, "medication", {"name": "A", "dosage_strength": {}}
+                    ),
+                    self._make_event(
+                        "e2",
+                        200,
+                        "medication",
+                        {"name": "B", "dosage_strength": {"unit": "mg"}},
+                    ),
+                ],
+                {
+                    "payload.dosage_strength.unit": [None, "mg"],
+                    "payload.name": ["A", "B"],
+                },
+            ),
+            (
+                "empty nested object in every event",
+                [
+                    self._make_event(
+                        "e1", 100, "medication", {"name": "A", "dosage_strength": {}}
+                    ),
+                ],
+                {"payload.dosage_strength": [None], "payload.name": ["A"]},
+            ),
             ("empty", [], {}),
             (
                 "payload that is not a JSON object",
@@ -612,12 +639,21 @@ class TestEvent(TestCase):
                     self.assertEqual(actual, values, column)
 
     def test_to_dataframe_flatten_column_clash(self):
-        """Fields that flatten to the same column raise instead of one value
-        silently overwriting the other."""
-        event = self._make_event("c1", 100, "note", {"a.b": 1, "a": {"b": 2}})
-
-        with self.assertRaisesRegex(ValueError, "payload.a.b"):
-            EventSet([event]).to_dataframe(flatten=True)
+        """Fields that flatten to the same column raise, whether they're in
+        one event or spread across events."""
+        cases = {
+            "same event": [
+                self._make_event("c1", 100, "note", {"a.b": 1, "a": {"b": 2}})
+            ],
+            "different events": [
+                self._make_event("c1", 100, "note", {"a.b": 1}),
+                self._make_event("c2", 200, "note", {"a": {"b": 2}}),
+            ],
+        }
+        for name, events in cases.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(ValueError, "payload.a.b"):
+                    EventSet(events).to_dataframe(flatten=True)
 
     def test_to_dataframe_flatten_default_unchanged(self):
         """Without flatten, the payload stays a single column of dicts."""
