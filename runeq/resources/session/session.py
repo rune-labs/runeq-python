@@ -18,6 +18,7 @@ from runeq.resources.session.namespaces import (
     SleepNamespace,
     StreamMetadataNamespace,
     StreamNamespace,
+    TimezoneNamespace,
     UserNamespace,
 )
 
@@ -34,6 +35,7 @@ class Session:
     sleep: SleepNamespace
     stream_metadata: StreamMetadataNamespace
     stream: StreamNamespace
+    timezone: TimezoneNamespace
     user: UserNamespace
 
     graph_client: GraphClient
@@ -59,6 +61,7 @@ class Session:
             self.graph_client, self.stream_client
         )
         self.stream = StreamNamespace(self.stream_client)
+        self.timezone = TimezoneNamespace(self.graph_client, self.stream_client)
         self.user = UserNamespace(self.graph_client)
 
     def _check_initialized(self):

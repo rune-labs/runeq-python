@@ -24,6 +24,7 @@ from . import (
     sleep,
     stream,
     stream_metadata,
+    timezone,
     user,
 )
 from .session import Session
@@ -39,5 +40,6 @@ __all__ = [
     "user",
     "sleep",
     "project",
+    "timezone",
     "Session",
 ]

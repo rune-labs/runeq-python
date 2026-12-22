@@ -148,6 +148,14 @@ Sleep Metrics
 
 .. autofunction:: get_sleep_metrics
 
+Patient Timezone
+----------------
+
+.. automodule:: runeq.resources.timezone
+
+.. autofunction:: get_patient_timezone
+.. autofunction:: to_local_time
+
 User Metadata
 -------------
 

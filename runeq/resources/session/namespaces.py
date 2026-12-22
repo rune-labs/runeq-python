@@ -53,6 +53,11 @@ from runeq.resources.stream_metadata import (
     get_stream_dataframe,
     get_stream_metadata,
 )
+from runeq.resources.timezone import (
+    TimestampUnit,
+    get_patient_timezone,
+    to_local_time,
+)
 from runeq.resources.user import User, get_current_user
 
 
@@ -431,3 +436,35 @@ class UserNamespace:
 
     def get_current_user(self) -> User:
         return get_current_user(client=self.client)
+
+
+class TimezoneNamespace:
+    graph_client: GraphClient
+    stream_client: StreamClient
+
+    def __init__(self, graph_client: GraphClient, stream_client: StreamClient):
+        self.graph_client = graph_client
+        self.stream_client = stream_client
+
+    def get_patient_timezone(
+        self,
+        patient_id: str,
+        start_time: _time_type,
+        end_time: _time_type,
+    ) -> str:
+        return get_patient_timezone(
+            patient_id,
+            start_time,
+            end_time,
+            graph_client=self.graph_client,
+            stream_client=self.stream_client,
+        )
+
+    def to_local_time(
+        self,
+        df: pd.DataFrame,
+        timezone: str,
+        column: str = "time",
+        unit: TimestampUnit = "s",
+    ) -> pd.DataFrame:
+        return to_local_time(df, timezone, column=column, unit=unit)
