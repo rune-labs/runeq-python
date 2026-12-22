@@ -79,6 +79,7 @@ to a resource module:
 - ``session.stream_metadata`` — Stream metadata and dataframes (:mod:`~runeq.resources.stream_metadata`)
 - ``session.stream`` — Raw stream data and availability (:mod:`~runeq.resources.stream`)
 - ``session.sleep`` — Sleep metrics (:mod:`~runeq.resources.sleep`)
+- ``session.timezone`` — Patient timezone and local time (:mod:`~runeq.resources.timezone`)
 
 Each namespace method has the same signature as the corresponding module-level
 function, minus the ``client`` parameter (which is provided by the session
@@ -152,5 +153,12 @@ SleepNamespace
 ~~~~~~~~~~~~~~
 
 .. autoclass:: runeq.resources.session.namespaces.SleepNamespace
+   :members:
+   :undoc-members:
+
+TimezoneNamespace
+~~~~~~~~~~~~~~~~~
+
+.. autoclass:: runeq.resources.session.namespaces.TimezoneNamespace
    :members:
    :undoc-members:
