@@ -102,19 +102,6 @@ jobs:
             - store_artifacts:
                 path: dist.tar
 
-    # TEMPORARY: main's branch protection still requires checks from the old
-    # matrix (test-python3_8, test-python3_9, lint-python3_12,
-    # docs-python3_12). This job reports them as passing until a repo admin
-    # updates the required checks; then delete it.
-    removed-python-placeholder:
-        docker:
-            - image: cimg/base:stable
-        resource_class: small
-        steps:
-            - run:
-                name: Placeholder for a check from the old CI matrix
-                command: echo "Placeholder for a required check that no longer runs; see .circleci/config.yml."
-
 workflows:
     version: 2
     runeq:
@@ -135,11 +122,3 @@ workflows:
                 matrix:
                     parameters:
                         executor: ["python3_13"]
-            - removed-python-placeholder:
-                name: test-python3_8
-            - removed-python-placeholder:
-                name: test-python3_9
-            - removed-python-placeholder:
-                name: lint-python3_12
-            - removed-python-placeholder:
-                name: docs-python3_12
