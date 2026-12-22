@@ -24,6 +24,7 @@ from . import (
     sleep,
     stream,
     stream_metadata,
+    stream_presets,
     user,
 )
 from .session import Session
@@ -36,6 +37,7 @@ __all__ = [
     "patient",
     "stream",
     "stream_metadata",
+    "stream_presets",
     "user",
     "sleep",
     "project",

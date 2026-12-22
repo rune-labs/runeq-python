@@ -45,6 +45,9 @@ explains the structure of data "stream types" that are returned by the Rune Labs
 7. [Checking Data Availability](07_checking_data_availability.ipynb) <br>
 demonstrates how to check data availability using "availability" representations, including how to find overlapping data streams
 
+8. [Stream Presets](08_stream_presets.ipynb) <br>
+demonstrates how to query common streams (MM4PD tremor and dyskinesia, step count, sleep and diagnostics) by name, using stream presets
+
 ---
 
 ## Examples

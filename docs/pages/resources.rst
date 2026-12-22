@@ -141,6 +141,19 @@ StrivePD Events
    :members:
    :inherited-members:
 
+Stream Presets
+--------------
+
+.. automodule:: runeq.resources.stream_presets
+
+.. autodata:: TREMOR
+.. autodata:: TREMOR_DURATION
+.. autodata:: DYSKINESIA
+.. autodata:: DYSKINESIA_DURATION
+.. autodata:: STEP_COUNT
+.. autodata:: SLEEP
+.. autodata:: DIAGNOSTICS
+
 Sleep Metrics
 -------------
 
