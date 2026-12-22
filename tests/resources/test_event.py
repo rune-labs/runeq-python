@@ -455,6 +455,184 @@ class TestEvent(TestCase):
         self.assertTrue(pd.isna(enum_values[1]))
         self.assertEqual(enum_values[2], "healthkit-running")
 
+    def _make_event(self, id, start_time, category, payload, enum="test"):
+        """An event with the given classification category and payload."""
+        return Event(
+            id=id,
+            patient_id="abc",
+            start_time=start_time,
+            end_time=start_time + 10,
+            classification={
+                "namespace": "patient",
+                "category": category,
+                "enum": enum,
+            },
+            display_name=f"{category} {id}",
+            payload=payload,
+            method="manual",
+            tags=[],
+            created_at=123,
+            updated_at=456,
+        )
+
+    def test_to_dataframe_flatten(self):
+        """
+        Test flattening payload fields into columns, using the payload shapes
+        the API returns for each event category.
+
+        """
+        base_columns = [
+            "patient_id",
+            "start_time",
+            "end_time",
+            "namespace",
+            "category",
+            "enum",
+            "display_name",
+            "method",
+        ]
+        trailing_columns = ["tags", "created_at", "updated_at", "id"]
+
+        medication_payload = {
+            "name": "Levodopa",
+            "category": "medication",
+            "failed_dose": False,
+            "skipped_dose": False,
+            "on_schedule": True,
+            "dosage_quantity": 1.5,
+            "dosage_strength": {"quantity": 100.0, "unit": "mg"},
+        }
+        cases = [
+            (
+                "medication",
+                [
+                    self._make_event("m1", 100, "medication", medication_payload),
+                    # dosage_strength is null when no strength was logged
+                    self._make_event(
+                        "m2",
+                        200,
+                        "medication",
+                        {
+                            **medication_payload,
+                            "dosage_quantity": None,
+                            "dosage_strength": None,
+                        },
+                    ),
+                ],
+                {
+                    "payload.category": ["medication", "medication"],
+                    "payload.dosage_quantity": [1.5, None],
+                    "payload.dosage_strength.quantity": [100.0, None],
+                    "payload.dosage_strength.unit": ["mg", None],
+                    "payload.failed_dose": [False, False],
+                    "payload.name": ["Levodopa", "Levodopa"],
+                    "payload.on_schedule": [True, True],
+                    "payload.skipped_dose": [False, False],
+                },
+            ),
+            (
+                "symptom",
+                [
+                    self._make_event(
+                        "s1",
+                        100,
+                        "symptom",
+                        {
+                            "name": "Tremor",
+                            "category": "symptom",
+                            "duration": "30m",
+                            "intensity": 2,
+                        },
+                    ),
+                    # optional fields can be missing entirely
+                    self._make_event(
+                        "s2",
+                        200,
+                        "symptom",
+                        {"name": "Dyskinesia", "category": "symptom"},
+                    ),
+                ],
+                {
+                    "payload.category": ["symptom", "symptom"],
+                    "payload.duration": ["30m", None],
+                    "payload.intensity": [2, None],
+                    "payload.name": ["Tremor", "Dyskinesia"],
+                },
+            ),
+            (
+                "activity",
+                [
+                    self._make_event(
+                        "a1",
+                        100,
+                        "activity",
+                        {"name": "Boxing", "category": "activity", "duration": "1h"},
+                    ),
+                    # e.g. activities ingested from HealthKit have no payload
+                    self._make_event("a2", 200, "activity", {}),
+                ],
+                {
+                    "payload.category": ["activity", None],
+                    "payload.duration": ["1h", None],
+                    "payload.name": ["Boxing", None],
+                },
+            ),
+            ("empty", [], {}),
+            (
+                "payload that is not a JSON object",
+                [
+                    self._make_event("n1", 100, "note", {"name": "Note"}),
+                    self._make_event("n2", 200, "note", ["unexpected"]),
+                ],
+                {
+                    "payload": [None, ["unexpected"]],
+                    "payload.name": ["Note", None],
+                },
+            ),
+            (
+                # "payload.x" is a real field, not the parent of "x.y"
+                "dotted key",
+                [
+                    self._make_event("d1", 100, "note", {"x": None, "x.y": 1}),
+                ],
+                {"payload.x": [None], "payload.x.y": [1]},
+            ),
+        ]
+
+        for name, events, expected in cases:
+            with self.subTest(name):
+                df = EventSet(events).to_dataframe(flatten=True)
+
+                self.assertListEqual(
+                    list(df.columns),
+                    base_columns + list(expected) + trailing_columns,
+                )
+                for column, values in expected.items():
+                    actual = [None if pd.isna(v) else v for v in df[column]]
+                    self.assertEqual(actual, values, column)
+
+    def test_to_dataframe_flatten_column_clash(self):
+        """Fields that flatten to the same column raise instead of one value
+        silently overwriting the other."""
+        event = self._make_event("c1", 100, "note", {"a.b": 1, "a": {"b": 2}})
+
+        with self.assertRaisesRegex(ValueError, "payload.a.b"):
+            EventSet([event]).to_dataframe(flatten=True)
+
+    def test_to_dataframe_flatten_default_unchanged(self):
+        """Without flatten, the payload stays a single column of dicts."""
+        event = self._make_event(
+            "m1", 100, "medication", {"dosage_strength": {"quantity": 1, "unit": "mg"}}
+        )
+
+        df = EventSet([event]).to_dataframe()
+
+        self.assertIn("payload", df.columns)
+        self.assertFalse(any(c.startswith("payload.") for c in df.columns))
+        self.assertEqual(
+            df.payload[0], {"dosage_strength": {"quantity": 1, "unit": "mg"}}
+        )
+
     def test_event_type_helpers(self):
         """Minimal test to exercise the helpers that fetch one type of event.
 

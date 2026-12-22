@@ -133,9 +133,20 @@ class EventSet(ItemSet[Event]):
         """
         return Event
 
-    def to_dataframe(self) -> pd.DataFrame:
+    def to_dataframe(self, flatten: bool = False) -> pd.DataFrame:
         """
         Return a dataframe of events, sorted by time.
+
+        Args:
+            flatten: If True, replace the ``payload`` column with one column
+                per payload field, named ``payload.<field>``. Nested fields
+                are expanded too, e.g. a medication's
+                ``payload.dosage_strength.quantity`` and
+                ``payload.dosage_strength.unit``. Events without a field
+                have a null value in its column. Lists are not expanded.
+                Payloads that aren't JSON objects are kept in a ``payload``
+                column. Raises ValueError if two fields flatten to the same
+                column name (e.g. ``"a.b"`` and ``"a": {"b": ...}``).
 
         """
         df = super().to_dataframe()
@@ -174,7 +185,55 @@ class EventSet(ItemSet[Event]):
             ]
         )
 
+        if flatten:
+            df = _flatten_payload_column(df)
+
         return df
+
+
+def _flatten_dict(value: dict, prefix: str, flat: dict, parents: set[str]) -> None:
+    """Flatten nested dicts into ``flat`` with dotted keys, recording the
+    names of nested dicts in ``parents``."""
+    for key, item in value.items():
+        name = f"{prefix}.{key}"
+        if isinstance(item, dict):
+            parents.add(name)
+            _flatten_dict(item, name, flat, parents)
+            continue
+
+        if name in flat:
+            raise ValueError(f"Payload fields flatten to the same column: {name}")
+        flat[name] = item
+
+
+def _flatten_payload_column(df: pd.DataFrame) -> pd.DataFrame:
+    """Replace the payload column with one column per (nested) field."""
+    rows = []
+    parents: set[str] = set()
+    for payload in df["payload"]:
+        flat: dict = {}
+        if isinstance(payload, dict):
+            _flatten_dict(payload, "payload", flat, parents)
+        elif payload is not None:
+            # not a JSON object: keep the value rather than drop it
+            flat["payload"] = payload
+        rows.append(flat)
+
+    payload_df = pd.DataFrame(rows, index=df.index)
+
+    # A field that's null for some events and a dict for others (e.g.
+    # dosage_strength) yields both "payload.x" and "payload.x.*" columns.
+    # Drop the parent when it holds no values of its own.
+    for column in parents & set(payload_df.columns):
+        if payload_df[column].isna().all():
+            payload_df = payload_df.drop(columns=column)
+
+    payload_columns = sorted(payload_df.columns)
+    columns = list(df.columns)
+    position = columns.index("payload")
+    ordered = columns[:position] + payload_columns + columns[position + 1 :]
+
+    return pd.concat([df.drop(columns="payload"), payload_df], axis=1)[ordered]
 
 
 # GraphQL query to get patient events
