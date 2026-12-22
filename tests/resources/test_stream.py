@@ -2,6 +2,7 @@
 Tests for fetching stream data.
 
 """
+
 from datetime import datetime, timezone
 from unittest import TestCase, mock
 

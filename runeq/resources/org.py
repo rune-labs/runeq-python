@@ -3,7 +3,8 @@ Fetch metadata about organizations. A research lab or clinical site is
 typically represented as an organization.
 
 """
-from typing import Iterable, Optional, Type, Union
+
+from collections.abc import Iterable
 
 from .client import GraphClient, global_graph_client
 from .common import ItemBase, ItemSet
@@ -94,7 +95,7 @@ class OrgSet(ItemSet[Org]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -102,7 +103,7 @@ class OrgSet(ItemSet[Org]):
         return Org
 
 
-def _iter_all_orgs(client: Optional[GraphClient] = None):
+def _iter_all_orgs(client: GraphClient | None = None):
     """
     Fetch all orgs that the current user is a member of, and yield each
     one (while paging through the response)
@@ -148,7 +149,7 @@ def _iter_all_orgs(client: Optional[GraphClient] = None):
             break
 
 
-def get_org(org_id: str, client: Optional[GraphClient] = None) -> Org:
+def get_org(org_id: str, client: GraphClient | None = None) -> Org:
     """
     Get the org with the specified ID.
 
@@ -170,7 +171,7 @@ def get_org(org_id: str, client: Optional[GraphClient] = None) -> Org:
     raise ValueError(f"Org not found with id: {org_id}")
 
 
-def get_orgs(client: Optional[GraphClient] = None) -> OrgSet:
+def get_orgs(client: GraphClient | None = None) -> OrgSet:
     """
     Get all the organizations that the current user is a member of.
 
@@ -187,7 +188,7 @@ def get_orgs(client: Optional[GraphClient] = None) -> OrgSet:
     return org_set
 
 
-def set_active_org(org: Union[str, Org], client: Optional[GraphClient] = None) -> Org:
+def set_active_org(org: str | Org, client: GraphClient | None = None) -> Org:
     """
     Set the active organization for the current user.
 

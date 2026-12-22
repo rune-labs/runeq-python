@@ -1,6 +1,7 @@
 import datetime
+from collections.abc import Iterable, Iterator
 from datetime import date
-from typing import Dict, Iterable, Iterator, List, Literal, Optional, Union
+from typing import Literal
 
 import pandas as pd
 
@@ -67,7 +68,7 @@ class OrgNamespace:
     def get_orgs(self) -> OrgSet:
         return get_orgs(client=self.client)
 
-    def set_active_org(self, org: Union[str, Org]) -> Org:
+    def set_active_org(self, org: str | Org) -> Org:
         return set_active_org(org, client=self.client)
 
 
@@ -82,7 +83,7 @@ class EventNamespace:
         patient_id: str,
         start_time: _time_type,
         end_time: _time_type,
-        include_filters: Optional[list] = None,
+        include_filters: list | None = None,
     ) -> EventSet:
         return get_patient_events(
             patient_id,
@@ -159,20 +160,20 @@ class PatientNamespace:
 
     def get_device(
         self,
-        patient: Union[Patient, str],
+        patient: Patient | str,
         device_id: str,
     ) -> Device:
         return get_device(patient, device_id, client=self.client)
 
     def get_patient_devices(
         self,
-        patient: Union[Patient, str],
+        patient: Patient | str,
     ) -> DeviceSet:
         return get_patient_devices(patient, client=self.client)
 
     def get_all_devices(
         self,
-        patients: Union[PatientSet, List[str]] = None,
+        patients: PatientSet | list[str] | None = None,
     ) -> DeviceSet:
         return get_all_devices(patients, client=self.client)
 
@@ -213,7 +214,7 @@ class SleepNamespace:
         patient_id: str,
         start_date: date,
         end_date: date,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         return get_sleep_metrics(
             patient_id,
             start_date,
@@ -235,18 +236,18 @@ class StreamMetadataNamespace:
 
     def get_stream_metadata(
         self,
-        stream_ids: Union[str, Iterable[str]],
-    ) -> Union[StreamMetadata, StreamMetadataSet]:
+        stream_ids: str | Iterable[str],
+    ) -> StreamMetadata | StreamMetadataSet:
         return get_stream_metadata(stream_ids, client=self.graph_client)
 
     def get_patient_stream_metadata(
         self,
         patient_id: str,
-        device_id: Optional[str] = None,
-        stream_type_id: Optional[str] = None,
-        algorithm: Optional[str] = None,
-        category: Optional[str] = None,
-        measurement: Optional[str] = None,
+        device_id: str | None = None,
+        stream_type_id: str | None = None,
+        algorithm: str | None = None,
+        category: str | None = None,
+        measurement: str | None = None,
         **parameters,
     ) -> StreamMetadataSet:
         return get_patient_stream_metadata(
@@ -262,16 +263,16 @@ class StreamMetadataNamespace:
 
     def get_stream_dataframe(
         self,
-        stream_ids: Union[str, Iterable[str]],
-        start_time: Optional[Union[float, datetime.date]] = None,
-        start_time_ns: Optional[int] = None,
-        end_time: Optional[Union[float, datetime.date]] = None,
-        end_time_ns: Optional[int] = None,
-        limit: Optional[int] = None,
-        page_token: Optional[str] = None,
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
-        translate_enums: Optional[bool] = True,
+        stream_ids: str | Iterable[str],
+        start_time: float | datetime.date | None = None,
+        start_time_ns: int | None = None,
+        end_time: float | datetime.date | None = None,
+        end_time_ns: int | None = None,
+        limit: int | None = None,
+        page_token: str | None = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
+        translate_enums: bool | None = True,
     ) -> pd.DataFrame:
         return get_stream_dataframe(
             stream_ids,
@@ -290,15 +291,15 @@ class StreamMetadataNamespace:
 
     def get_stream_availability_dataframe(
         self,
-        stream_ids: Union[str, Iterable[str]],
-        start_time: Union[float, datetime.date],
-        end_time: Union[float, datetime.date],
+        stream_ids: str | Iterable[str],
+        start_time: float | datetime.date,
+        end_time: float | datetime.date,
         resolution: int,
-        batch_operation: Optional[str] = None,
-        limit: Optional[int] = None,
-        page_token: Optional[str] = None,
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
+        batch_operation: str | None = None,
+        limit: int | None = None,
+        page_token: str | None = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
     ) -> pd.DataFrame:
         return get_stream_availability_dataframe(
             stream_ids,
@@ -324,18 +325,18 @@ class StreamNamespace:
     def get_stream_data(
         self,
         stream_id: str,
-        start_time: Optional[_time_type] = None,
-        start_time_ns: Optional[int] = None,
-        end_time: Optional[_time_type] = None,
-        end_time_ns: Optional[int] = None,
-        format: Optional[str] = "csv",
-        limit: Optional[int] = None,
-        page_token: Optional[str] = None,
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
-        timezone_name: Optional[str] = None,
-        translate_enums: Optional[bool] = True,
-    ) -> Iterator[Union[str, dict]]:
+        start_time: _time_type | None = None,
+        start_time_ns: int | None = None,
+        end_time: _time_type | None = None,
+        end_time_ns: int | None = None,
+        format: str | None = "csv",
+        limit: int | None = None,
+        page_token: str | None = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
+        timezone_name: str | None = None,
+        translate_enums: bool | None = True,
+    ) -> Iterator[str | dict]:
         return get_stream_data(
             stream_id,
             start_time=start_time,
@@ -354,18 +355,18 @@ class StreamNamespace:
 
     def get_stream_availability(
         self,
-        stream_ids: Union[str, Iterable[str]],
+        stream_ids: str | Iterable[str],
         start_time: _time_type,
         end_time: _time_type,
         resolution: int,
-        batch_operation: Optional[str] = None,
-        format: Optional[str] = "csv",
-        limit: Optional[int] = None,
-        page_token: Optional[str] = None,
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
-        timezone_name: Optional[str] = None,
-    ) -> Iterator[Union[str, dict]]:
+        batch_operation: str | None = None,
+        format: str | None = "csv",
+        limit: int | None = None,
+        page_token: str | None = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
+        timezone_name: str | None = None,
+    ) -> Iterator[str | dict]:
         return get_stream_availability(
             stream_ids,
             start_time=start_time,
@@ -403,9 +404,9 @@ class StreamNamespace:
         end_time: _time_type,
         resolution: int,
         aggregate_function: Literal["sum", "mean"],
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
-        timezone_name: Optional[str] = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
+        timezone_name: str | None = None,
     ) -> dict:
         return get_stream_aggregate_window(
             stream_id,

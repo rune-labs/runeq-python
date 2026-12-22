@@ -2,10 +2,12 @@
 Fetch metadata about streams, including stream types.
 
 """
+
 import datetime
 import json
+from collections.abc import Callable, Iterable, Iterator
 from io import StringIO
-from typing import Callable, Iterable, Iterator, List, Optional, Type, Union
+from typing import cast
 
 import pandas as pd
 
@@ -65,7 +67,7 @@ class StreamType(ItemBase):
         id: str,
         name: str,
         description: str,
-        dimensions: List[Dimension],
+        dimensions: list[Dimension],
         **attributes,
     ):
         """
@@ -114,7 +116,7 @@ class StreamTypeSet(ItemSet[StreamType]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -122,7 +124,7 @@ class StreamTypeSet(ItemSet[StreamType]):
         return StreamType
 
 
-def get_all_stream_types(client: Optional[GraphClient] = None) -> StreamTypeSet:
+def get_all_stream_types(client: GraphClient | None = None) -> StreamTypeSet:
     """
     Get all stream types.
 
@@ -258,18 +260,18 @@ class StreamMetadata(ItemBase):
 
     def iter_stream_data(
         self,
-        start_time: Optional[_time_type] = None,
-        start_time_ns: Optional[int] = None,
-        end_time: Optional[_time_type] = None,
-        end_time_ns: Optional[int] = None,
-        format: Optional[str] = "csv",
-        limit: Optional[int] = None,
-        page_token: Optional[str] = None,
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
-        translate_enums: Optional[bool] = True,
-        client: Optional[StreamClient] = None,
-    ) -> Iterator[Union[str, dict]]:
+        start_time: _time_type | None = None,
+        start_time_ns: int | None = None,
+        end_time: _time_type | None = None,
+        end_time_ns: int | None = None,
+        format: str | None = "csv",
+        limit: int | None = None,
+        page_token: str | None = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
+        translate_enums: bool | None = True,
+        client: StreamClient | None = None,
+    ) -> Iterator[str | dict]:
         """
         Iterate over CSV-formatted data for this stream.
 
@@ -341,16 +343,16 @@ class StreamMetadata(ItemBase):
 
     def get_stream_dataframe(
         self,
-        start_time: Optional[Union[float, datetime.date]] = None,
-        start_time_ns: Optional[int] = None,
-        end_time: Optional[Union[float, datetime.date]] = None,
-        end_time_ns: Optional[int] = None,
-        limit: Optional[int] = None,
-        page_token: Optional[str] = None,
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
-        translate_enums: Optional[bool] = True,
-        stream_client: Optional[StreamClient] = None,
+        start_time: float | datetime.date | None = None,
+        start_time_ns: int | None = None,
+        end_time: float | datetime.date | None = None,
+        end_time_ns: int | None = None,
+        limit: int | None = None,
+        page_token: str | None = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
+        translate_enums: bool | None = True,
+        stream_client: StreamClient | None = None,
     ) -> pd.DataFrame:
         """
         Get stream data as an enriched Pandas dataframe. In addition to the raw
@@ -403,7 +405,7 @@ class StreamMetadata(ItemBase):
 
         all_stream_dfs = []
         for resp in get_stream_data(client=stream_client, **params):
-            all_stream_dfs.append(pd.read_csv(StringIO(resp), sep=","))
+            all_stream_dfs.append(pd.read_csv(StringIO(cast(str, resp)), sep=","))
 
         stream_df = pd.concat(all_stream_dfs, axis=0, ignore_index=True)
 
@@ -417,14 +419,14 @@ class StreamMetadata(ItemBase):
 
     def get_stream_availability_dataframe(
         self,
-        start_time: Union[float, datetime.date],
-        end_time: Union[float, datetime.date],
+        start_time: float | datetime.date,
+        end_time: float | datetime.date,
         resolution: int,
-        limit: Optional[int] = None,
-        page_token: Optional[str] = None,
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
-        stream_client: Optional[StreamClient] = None,
+        limit: int | None = None,
+        page_token: str | None = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
+        stream_client: StreamClient | None = None,
     ) -> pd.DataFrame:
         """
         Get stream availability as an enriched Pandas dataframe. The dataframe
@@ -468,7 +470,7 @@ class StreamMetadata(ItemBase):
 
         all_stream_dfs = []
         for resp in responses:
-            all_stream_dfs.append(pd.read_csv(StringIO(resp), sep=","))
+            all_stream_dfs.append(pd.read_csv(StringIO(cast(str, resp)), sep=","))
 
         stream_df = pd.concat(all_stream_dfs, axis=0, ignore_index=True)
         # Add metadata before returning the dataframe
@@ -489,7 +491,7 @@ class StreamMetadataSet(ItemSet[StreamMetadata]):
         super().__init__(items=items)
 
     @property
-    def _item_class(self) -> Type[ItemBase]:
+    def _item_class(self) -> type[ItemBase]:
         """
         Instance type of items in this set.
 
@@ -498,14 +500,14 @@ class StreamMetadataSet(ItemSet[StreamMetadata]):
 
     def filter(
         self,
-        stream_id: Optional[str] = None,
-        patient_id: Optional[str] = None,
-        device_id: Optional[str] = None,
-        stream_type_id: Optional[str] = None,
-        algorithm: Optional[str] = None,
-        category: Optional[str] = None,
-        measurement: Optional[str] = None,
-        filter_function: Optional[Callable[[StreamMetadata], bool]] = None,
+        stream_id: str | None = None,
+        patient_id: str | None = None,
+        device_id: str | None = None,
+        stream_type_id: str | None = None,
+        algorithm: str | None = None,
+        category: str | None = None,
+        measurement: str | None = None,
+        filter_function: Callable[[StreamMetadata], bool] | None = None,
         **parameters,
     ) -> "StreamMetadataSet":
         """
@@ -551,16 +553,16 @@ class StreamMetadataSet(ItemSet[StreamMetadata]):
 
     def get_stream_dataframe(
         self,
-        start_time: Optional[Union[float, datetime.date]] = None,
-        start_time_ns: Optional[int] = None,
-        end_time: Optional[Union[float, datetime.date]] = None,
-        end_time_ns: Optional[int] = None,
-        limit: Optional[int] = None,
-        page_token: Optional[str] = None,
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
-        translate_enums: Optional[bool] = True,
-        stream_client: Optional[StreamClient] = None,
+        start_time: float | datetime.date | None = None,
+        start_time_ns: int | None = None,
+        end_time: float | datetime.date | None = None,
+        end_time_ns: int | None = None,
+        limit: int | None = None,
+        page_token: str | None = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
+        translate_enums: bool | None = True,
+        stream_client: StreamClient | None = None,
     ) -> pd.DataFrame:
         """
         Get raw data for all streams in the collection, as an enriched Pandas
@@ -616,15 +618,15 @@ class StreamMetadataSet(ItemSet[StreamMetadata]):
 
     def get_batch_availability_dataframe(
         self,
-        start_time: Union[float, datetime.date],
-        end_time: Union[float, datetime.date],
+        start_time: float | datetime.date,
+        end_time: float | datetime.date,
         resolution: int,
-        batch_operation: Optional[str] = None,
-        limit: Optional[int] = None,
-        page_token: Optional[str] = None,
-        timestamp: Optional[str] = "iso",
-        timezone: Optional[int] = None,
-        stream_client: Optional[StreamClient] = None,
+        batch_operation: str | None = None,
+        limit: int | None = None,
+        page_token: str | None = None,
+        timestamp: str | None = "iso",
+        timezone: int | None = None,
+        stream_client: StreamClient | None = None,
     ) -> pd.DataFrame:
         """
         Get stream availability data as a Pandas dataframe. Depending on the
@@ -677,7 +679,7 @@ class StreamMetadataSet(ItemSet[StreamMetadata]):
 
         all_stream_dfs = []
         for resp in responses:
-            all_stream_dfs.append(pd.read_csv(StringIO(resp), sep=","))
+            all_stream_dfs.append(pd.read_csv(StringIO(cast(str, resp)), sep=","))
 
         stream_df = pd.concat(all_stream_dfs, axis=0, ignore_index=True)
 
@@ -685,8 +687,8 @@ class StreamMetadataSet(ItemSet[StreamMetadata]):
 
 
 def get_stream_metadata(
-    stream_ids: Union[str, Iterable[str]], client: Optional[GraphClient] = None
-) -> Union[StreamMetadata, StreamMetadataSet]:
+    stream_ids: str | Iterable[str], client: GraphClient | None = None
+) -> StreamMetadata | StreamMetadataSet:
     """
     Get stream metadata for the specified stream_id(s).
 
@@ -797,12 +799,12 @@ def get_stream_metadata(
 
 def get_patient_stream_metadata(
     patient_id: str,
-    device_id: Optional[str] = None,
-    stream_type_id: Optional[str] = None,
-    algorithm: Optional[str] = None,
-    category: Optional[str] = None,
-    measurement: Optional[str] = None,
-    client: Optional[GraphClient] = None,
+    device_id: str | None = None,
+    stream_type_id: str | None = None,
+    algorithm: str | None = None,
+    category: str | None = None,
+    measurement: str | None = None,
+    client: GraphClient | None = None,
     **parameters,
 ) -> StreamMetadataSet:
     """
@@ -935,18 +937,18 @@ def get_patient_stream_metadata(
 
 
 def get_stream_dataframe(
-    stream_ids: Union[str, Iterable[str]],
-    start_time: Optional[Union[float, datetime.date]] = None,
-    start_time_ns: Optional[int] = None,
-    end_time: Optional[Union[float, datetime.date]] = None,
-    end_time_ns: Optional[int] = None,
-    limit: Optional[int] = None,
-    page_token: Optional[str] = None,
-    timestamp: Optional[str] = "iso",
-    timezone: Optional[int] = None,
-    translate_enums: Optional[bool] = True,
-    stream_client: Optional[StreamClient] = None,
-    graph_client: Optional[GraphClient] = None,
+    stream_ids: str | Iterable[str],
+    start_time: float | datetime.date | None = None,
+    start_time_ns: int | None = None,
+    end_time: float | datetime.date | None = None,
+    end_time_ns: int | None = None,
+    limit: int | None = None,
+    page_token: str | None = None,
+    timestamp: str | None = "iso",
+    timezone: int | None = None,
+    translate_enums: bool | None = True,
+    stream_client: StreamClient | None = None,
+    graph_client: GraphClient | None = None,
 ) -> pd.DataFrame:
     """
     Get stream(s) as enriched dataframe with stream data and metadata.
@@ -1002,17 +1004,17 @@ def get_stream_dataframe(
 
 
 def get_stream_availability_dataframe(
-    stream_ids: Union[str, Iterable[str]],
-    start_time: Union[float, datetime.date],
-    end_time: Union[float, datetime.date],
+    stream_ids: str | Iterable[str],
+    start_time: float | datetime.date,
+    end_time: float | datetime.date,
     resolution: int,
-    batch_operation: Optional[str] = None,
-    limit: Optional[int] = None,
-    page_token: Optional[str] = None,
-    timestamp: Optional[str] = "iso",
-    timezone: Optional[int] = None,
-    stream_client: Optional[StreamClient] = None,
-    graph_client: Optional[GraphClient] = None,
+    batch_operation: str | None = None,
+    limit: int | None = None,
+    page_token: str | None = None,
+    timestamp: str | None = "iso",
+    timezone: int | None = None,
+    stream_client: StreamClient | None = None,
+    graph_client: GraphClient | None = None,
 ) -> pd.DataFrame:
     """
     Get stream availability data as a dataframe. If a single stream_id is
@@ -1076,7 +1078,7 @@ def get_stream_availability_dataframe(
 
         all_stream_dfs = []
         for resp in responses:
-            all_stream_dfs.append(pd.read_csv(StringIO(resp), sep=","))
+            all_stream_dfs.append(pd.read_csv(StringIO(cast(str, resp)), sep=","))
 
         stream_df = pd.concat(all_stream_dfs, axis=0, ignore_index=True)
 
@@ -1085,6 +1087,7 @@ def get_stream_availability_dataframe(
     # Since there is only one stream id, we can enrich the dataframe with
     # metadata
     stream_meta = get_stream_metadata(stream_ids=stream_ids, client=graph_client)
+    assert isinstance(stream_meta, StreamMetadata)
 
     return stream_meta.get_stream_availability_dataframe(
         start_time=start_time,

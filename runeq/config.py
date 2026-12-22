@@ -212,7 +212,7 @@ class Config(BaseConfig):
 
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: str, **kwargs):
         """
         Initialize configuration options.
 
@@ -263,7 +263,7 @@ class Config(BaseConfig):
                     f"{len(args)} were given"
                 )
 
-            self.load_yaml(args[0])
+            self.load_yaml(*args)
         elif not kwargs:
             self.load_yaml()
         else:

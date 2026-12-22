@@ -1,7 +1,7 @@
 import inspect
 import os
+from collections.abc import Callable
 from types import ModuleType
-from typing import Callable
 from unittest import TestCase
 
 from runeq import Config, resources

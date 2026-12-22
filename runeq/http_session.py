@@ -7,14 +7,15 @@ Strive clients reuse connections and share the same timeout and retry policy.
 
 """
 
-from typing import Iterable, Optional, Tuple, Union
+from collections.abc import Collection
+from enum import Enum
 
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.exceptions import MaxRetryError, ResponseError
 from urllib3.util.retry import Retry
 
-Timeout = Union[float, Tuple[float, float]]
+Timeout = float | tuple[float, float]
 
 DEFAULT_TIMEOUT: Timeout = (10, 70)
 """
@@ -53,8 +54,15 @@ returned as is.
 
 """
 
-# Marks a keyword argument that wasn't passed (None is a meaningful value).
-_UNSET = object()
+
+class _Unset(Enum):
+    """Marks a keyword argument that wasn't passed (None is a meaningful
+    value)."""
+
+    UNSET = "UNSET"
+
+
+_UNSET = _Unset.UNSET
 
 
 def graphql_endpoint(graph_url: str) -> str:
@@ -74,7 +82,7 @@ class _Retry(Retry):
             if retry_after is not None and retry_after > MAX_RETRY_AFTER:
                 # With raise_on_status=False, urllib3 returns the response
                 raise MaxRetryError(
-                    kwargs.get("_pool"),
+                    kwargs.get("_pool"),  # pyright: ignore[reportArgumentType]
                     url,
                     ResponseError(f"Retry-After of {retry_after}s is too long"),
                 )
@@ -85,7 +93,7 @@ class _Retry(Retry):
 def _build_retry(
     max_retries: int,
     backoff_factor: float,
-    allowed_methods: Optional[Iterable[str]],
+    allowed_methods: Collection[str] | None,
 ) -> Retry:
     """Build the urllib3 retry policy.
 
@@ -116,11 +124,14 @@ class RuneHTTPSession(requests.Session):
 
     """
 
-    def __init__(self, timeout: Optional[Timeout] = DEFAULT_TIMEOUT):
+    def __init__(self, timeout: Timeout | None = DEFAULT_TIMEOUT):
         super().__init__()
         self.timeout = timeout
 
-    def request(self, method, url, timeout=_UNSET, **kwargs):
+    # requests' signature has 16 parameters; we only intercept timeout
+    def request(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, method, url, timeout: Timeout | None | _Unset = _UNSET, **kwargs
+    ):
         """Send a request, using the default timeout if none is provided.
         Pass ``timeout=None`` to disable the timeout for this request.
 
@@ -132,10 +143,10 @@ class RuneHTTPSession(requests.Session):
 
 
 def build_http_session(
-    timeout: Optional[Timeout] = DEFAULT_TIMEOUT,
+    timeout: Timeout | None = DEFAULT_TIMEOUT,
     max_retries: int = DEFAULT_MAX_RETRIES,
     backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
-    graph_url: Optional[str] = None,
+    graph_url: str | None = None,
 ) -> RuneHTTPSession:
     """Create an HTTP session with a default timeout and retry policy.
 

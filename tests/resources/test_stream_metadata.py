@@ -2,6 +2,7 @@
 Tests for fetching stream metadata.
 
 """
+
 import copy
 import json
 from unittest import TestCase, mock
@@ -283,7 +284,7 @@ class TestStreamMetadata(TestCase):
             algorithm="a1",
             device_id="d1",
             patient_id="p1",
-            stream_type=None,
+            stream_type=None,  # pyright: ignore[reportArgumentType]
             min_time=1648231560,
             max_time=1648234860,
             parameters={"category": "vitals"},
@@ -378,6 +379,7 @@ class TestStreamMetadata(TestCase):
             stream_ids=["s1", "s2"], client=self.mock_graph_client
         )
 
+        assert isinstance(streams, StreamMetadataSet)
         self.assertEqual(
             [
                 {
@@ -523,6 +525,7 @@ class TestStreamMetadata(TestCase):
             stream_ids=[str(i) for i in range(150)], client=self.mock_graph_client
         )
 
+        assert isinstance(streams, StreamMetadataSet)
         self.assertEqual(150, len(streams.to_list()))
 
     @mock.patch("runeq.resources.stream_metadata.get_patient")
