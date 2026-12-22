@@ -125,7 +125,13 @@ class GraphClient:
         self._gql_client = GQLClient(transport=transport)
 
     def execute(self, statement: str, **variables) -> Dict:
-        """Execute a GraphQL query against the API."""
+        """Execute a GraphQL query against the API.
+
+        Requests are retried after connection errors, timeouts, 429 and 5xx
+        responses, mutations included, so a mutation may be applied more
+        than once and must be safe to repeat.
+
+        """
         for i in range(2):
             try:
                 return self._gql_client.execute(

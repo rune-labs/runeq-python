@@ -3,6 +3,7 @@ Configuration for accessing Rune APIs.
 
 """
 
+import math
 import os
 from logging import getLogger
 
@@ -58,15 +59,36 @@ Default path for the config file (yaml formatted)
 """
 
 
-def _parse_number(name, value, minimum=0, allow_minimum=True, integer=False):
+def _load_string(name, value):
     """
-    Parse a numeric config value. Strings are accepted because
-    ``runeq configure set`` writes every value as a string.
+    Parse a string config value as YAML, so values written by
+    ``runeq configure set`` (which stores every value as a string) behave
+    like the same value typed into the config file: "null" is None,
+    "[10, 70]" is a list and "30" is a number.
 
     """
-    if isinstance(value, str):
+    if not isinstance(value, str):
+        return value
+
+    if not value.strip():
+        raise ValueError(f"{name} must not be empty")
+
+    try:
+        return yaml.safe_load(value)
+    except yaml.YAMLError:
+        raise ValueError(f"{name} is not a valid value: {value!r}") from None
+
+
+def _parse_number(name, value, minimum=0, allow_minimum=True, integer=False):
+    """
+    Parse a numeric config value, which may be a string (see _load_string).
+
+    """
+    value = _load_string(name, value)
+    if isinstance(value, str) and not integer:
+        # YAML only reads floats with a decimal point (e.g. not "1e3")
         try:
-            value = int(value) if integer else float(value)
+            value = float(value)
         except ValueError:
             pass
 
@@ -74,6 +96,9 @@ def _parse_number(name, value, minimum=0, allow_minimum=True, integer=False):
     if isinstance(value, bool) or not isinstance(value, valid_type):
         kind = "an integer" if integer else "a number"
         raise ValueError(f"{name} must be {kind}, got {value!r}")
+
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value!r}")
 
     if value < minimum or (value == minimum and not allow_minimum):
         bound = ">=" if allow_minimum else ">"
@@ -85,9 +110,11 @@ def _parse_number(name, value, minimum=0, allow_minimum=True, integer=False):
 def _parse_timeout(value):
     """
     Parse a timeout config value: None, a positive number, or a
-    (connect, read) pair of positive numbers.
+    (connect, read) pair of positive numbers. Strings are parsed as YAML
+    (see _load_string).
 
     """
+    value = _load_string("timeout", value)
     if value is None:
         return None
 

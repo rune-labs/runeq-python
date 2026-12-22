@@ -180,10 +180,18 @@ class TestSharedSession(TestCase):
             # `runeq configure set` writes every value as a string
             (
                 {"timeout": "30", "max_retries": "5", "backoff_factor": "0.5"},
-                30.0,
+                30,
                 5,
                 0.5,
             ),
+            ({"timeout": "null"}, None, DEFAULT_MAX_RETRIES, DEFAULT_BACKOFF_FACTOR),
+            (
+                {"timeout": "[10, 70]"},
+                (10, 70),
+                DEFAULT_MAX_RETRIES,
+                DEFAULT_BACKOFF_FACTOR,
+            ),
+            ({"timeout": "1e3"}, 1000.0, DEFAULT_MAX_RETRIES, DEFAULT_BACKOFF_FACTOR),
             ({"max_retries": 0}, DEFAULT_TIMEOUT, 0, DEFAULT_BACKOFF_FACTOR),
         ]
         for kwargs, timeout, max_retries, backoff_factor in cases:
@@ -208,11 +216,18 @@ class TestSharedSession(TestCase):
             {"timeout": [1, 2, 3]},
             {"timeout": [1, 0]},
             {"timeout": True},
+            {"timeout": ""},
+            {"timeout": "nan"},
+            {"timeout": "inf"},
+            {"timeout": float("inf")},
+            {"timeout": "[10, 70"},
+            {"timeout": "[10, nan]"},
             {"max_retries": -1},
             {"max_retries": 1.5},
             {"max_retries": "three"},
             {"backoff_factor": -0.5},
             {"backoff_factor": "slow"},
+            {"backoff_factor": "nan"},
         ]
         for kwargs in cases:
             with self.subTest(kwargs=kwargs):

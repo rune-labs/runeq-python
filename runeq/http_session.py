@@ -146,6 +146,10 @@ def build_http_session(
     GraphQL queries are sent as POST requests, so all methods are retried
     there.
 
+    That includes GraphQL mutations: a 5xx or read timeout doesn't mean the
+    server skipped the mutation, so a retry can apply it twice. Any mutation
+    sent through the GraphClient must be safe to repeat.
+
     Args:
         timeout: Default timeout for requests, in seconds. Either a single
             number or a (connect, read) tuple. None disables the timeout.
