@@ -3,11 +3,21 @@ Configuration for accessing Rune APIs.
 
 """
 
+import math
 import os
 from logging import getLogger
 
 import boto3
 import yaml
+
+from runeq.http_session import (
+    _UNSET,
+    DEFAULT_BACKOFF_FACTOR,
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_TIMEOUT,
+    RuneHTTPSession,
+    build_http_session,
+)
 
 log = getLogger(__name__)
 
@@ -49,12 +59,128 @@ Default path for the config file (yaml formatted)
 """
 
 
+def _load_string(name, value):
+    """
+    Parse a string config value as YAML, so values written by
+    ``runeq configure set`` (which stores every value as a string) behave
+    like the same value typed into the config file: "null" is None,
+    "[10, 70]" is a list and "30" is a number.
+
+    """
+    if not isinstance(value, str):
+        return value
+
+    if not value.strip():
+        raise ValueError(f"{name} must not be empty")
+
+    try:
+        return yaml.safe_load(value)
+    except yaml.YAMLError:
+        raise ValueError(f"{name} is not a valid value: {value!r}") from None
+
+
+def _parse_number(name, value, minimum=0, allow_minimum=True, integer=False):
+    """
+    Parse a numeric config value, which may be a string (see _load_string).
+
+    """
+    value = _load_string(name, value)
+    if isinstance(value, str) and not integer:
+        # YAML only reads floats with a decimal point (e.g. not "1e3")
+        try:
+            value = float(value)
+        except ValueError:
+            pass
+
+    valid_type = (int,) if integer else (int, float)
+    if isinstance(value, bool) or not isinstance(value, valid_type):
+        kind = "an integer" if integer else "a number"
+        raise ValueError(f"{name} must be {kind}, got {value!r}")
+
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+
+    if value < minimum or (value == minimum and not allow_minimum):
+        bound = ">=" if allow_minimum else ">"
+        raise ValueError(f"{name} must be {bound} {minimum}, got {value!r}")
+
+    return value
+
+
+def _parse_timeout(value):
+    """
+    Parse a timeout config value: None, a positive number, or a
+    (connect, read) pair of positive numbers. Strings are parsed as YAML
+    (see _load_string).
+
+    """
+    value = _load_string("timeout", value)
+    if value is None:
+        return None
+
+    if isinstance(value, (list, tuple)):
+        if len(value) != 2:
+            raise ValueError(
+                f"timeout must be a number or a [connect, read] pair, got {value!r}"
+            )
+        return tuple(_parse_number("timeout", v, allow_minimum=False) for v in value)
+
+    return _parse_number("timeout", value, allow_minimum=False)
+
+
 class BaseConfig:
     """Base class to hold configuration for accessing Rune APIs."""
 
     graph_url: str
     stream_url: str
     strive_url: str
+
+    # Default timeout (in seconds) for HTTP requests: a single number or a
+    # (connect, read) tuple. None disables the timeout.
+    timeout = DEFAULT_TIMEOUT
+
+    # Maximum number of retries for failed HTTP requests.
+    max_retries = DEFAULT_MAX_RETRIES
+
+    # Exponential backoff factor (in seconds) between retries.
+    backoff_factor = DEFAULT_BACKOFF_FACTOR
+
+    _http_session = None
+    _http_session_pid = None
+
+    @property
+    def http_session(self) -> RuneHTTPSession:
+        """
+        HTTP session shared by all API clients that use this config.
+
+        The session is created on first access, using the config's timeout
+        and retry settings. A forked child process gets its own session.
+
+        """
+        if self._http_session is None or self._http_session_pid != os.getpid():
+            # A forked child must not reuse (or close) the parent's pooled
+            # connections: both processes would share the same sockets.
+            self._http_session_pid = os.getpid()
+            self._http_session = build_http_session(
+                timeout=self.timeout,
+                max_retries=self.max_retries,
+                backoff_factor=self.backoff_factor,
+                graph_url=getattr(self, "graph_url", None),
+            )
+
+        return self._http_session
+
+    def reset_http_session(self):
+        """
+        Close the shared HTTP session. A new session is created (using the
+        current settings) the next time it is accessed.
+
+        """
+        if self._http_session is not None:
+            # only close a session this process created (see http_session)
+            if self._http_session_pid == os.getpid():
+                self._http_session.close()
+            self._http_session = None
 
     def refresh_auth(self) -> bool:
         """
@@ -171,6 +297,9 @@ class Config(BaseConfig):
         graph_url=None,
         strive_url=None,
         custom_auth_headers=None,
+        timeout=_UNSET,
+        max_retries=None,
+        backoff_factor=None,
         **kwargs,
     ):
         """
@@ -190,6 +319,13 @@ class Config(BaseConfig):
             graph_url: base URL to use for the graph API
             strive_url: base URL to use for the strive API
             custom_auth_headers: custom authentication headers to use for the request
+            timeout: default timeout for HTTP requests, in seconds. Either a
+                number or a [connect, read] pair. None (``null`` in YAML)
+                disables the timeout.
+            max_retries: maximum number of retries for failed HTTP requests
+                (connection errors, 429 and 5xx responses).
+            backoff_factor: exponential backoff factor (in seconds) between
+                retries.
             **kwargs: Arbitrary values may be provided, but they are ignored.
 
         """
@@ -201,6 +337,18 @@ class Config(BaseConfig):
 
         if strive_url is not None:
             self.strive_url = strive_url
+
+        if timeout is not _UNSET:
+            self.timeout = _parse_timeout(timeout)
+
+        if max_retries is not None:
+            self.max_retries = _parse_number("max_retries", max_retries, integer=True)
+
+        if backoff_factor is not None:
+            self.backoff_factor = _parse_number("backoff_factor", backoff_factor)
+
+        # pick up any changes to URLs, timeouts or retries
+        self.reset_http_session()
 
         if auth_method is None:
             num_auth_methods_set = sum(

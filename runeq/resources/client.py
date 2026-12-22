@@ -2,18 +2,18 @@
 
 """
 
-import time
 import urllib.parse
-from functools import wraps
 from typing import Dict, Iterator, Union
 
 import requests
 from gql import Client as GQLClient
 from gql import gql
+from gql.transport.exceptions import TransportAlreadyConnected
 from gql.transport.requests import RequestsHTTPTransport
 
 from runeq import errors
 from runeq.config import BaseConfig, Config
+from runeq.http_session import graphql_endpoint
 
 # Error when a client is not initialized
 INITIALIZATION_ERROR = errors.InitializationError(
@@ -30,32 +30,29 @@ _stream_client = None
 _strive_client = None
 
 
-def _retry(exceptions, max_attempts=3, max_sleep_secs=0):
-    """Returns an exponential retry decorator."""
-    if isinstance(exceptions, type):
-        exceptions = (exceptions,)
-    else:
-        exceptions = tuple(exceptions)
+class _SharedSessionTransport(RequestsHTTPTransport):
+    """GraphQL transport that uses the config's shared HTTP session (and its
+    timeout and retry policy), instead of creating a new session for every
+    query.
 
-    def inner_func(func):
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            for attempt in range(max_attempts):
-                try:
-                    return func(*args, **kwargs)
-                except exceptions:
-                    if attempt == max_attempts - 1:
-                        raise
+    """
 
-                wait_secs = 2**attempt
-                if max_sleep_secs > 0:
-                    wait_secs = min(wait_secs, max_sleep_secs)
+    def __init__(self, config: BaseConfig, **kwargs):
+        super().__init__(**kwargs)
+        self._config = config
 
-                time.sleep(wait_secs)
+    def connect(self):
+        if self.session is not None:
+            raise TransportAlreadyConnected("Transport is already connected")
 
-        return wrapper
+        self.session = self._config.http_session
+        # gql always passes a timeout (None by default), which would override
+        # the session's default timeout
+        self.default_timeout = self.session.timeout
 
-    return inner_func
+    def close(self):
+        # Don't close the shared session: other clients are using it.
+        self.session = None
 
 
 class StriveClient:
@@ -68,9 +65,22 @@ class StriveClient:
         self.config = config
 
     def request(self, method: str, path: str, **kwargs):
-        """Makes a request to an endpoint of the Strive API."""
+        """Makes a request to an endpoint of the Strive API.
+
+        Requests use the config's shared HTTP session. GET, HEAD, PUT and
+        DELETE requests are retried on connection errors, timeouts, 429 and
+        5xx responses. POST and PATCH requests are only retried if the
+        connection fails before the request is sent, so they are never
+        applied twice. Rarely, a POST or PATCH that reuses a pooled
+        connection the server closed at the same moment fails with
+        ``requests.ConnectionError``; retry it yourself if it is safe to
+        repeat.
+
+        """
         url = urllib.parse.urljoin(self.config.strive_url, path)
-        return requests.request(method, url, headers=self.config.auth_headers, **kwargs)
+        return self.config.http_session.request(
+            method, url, headers=self.config.auth_headers, **kwargs
+        )
 
     def get(self, path: str, **kwargs):
         """Makes get request(s) to an endpoint of the Strive API."""
@@ -105,19 +115,23 @@ class GraphClient:
 
     def _set_gql_client(self):
         """Use the config to create a GQL client"""
-        transport = RequestsHTTPTransport(
-            # NOTE: retries are managed by the requests.HTTPAdapter, which
-            # doesn't retry failed connections
-            retries=3,
-            url=f"{self.config.graph_url}/graphql",
+        # Timeouts and retries are handled by the config's shared HTTP session
+        transport = _SharedSessionTransport(
+            self.config,
+            url=graphql_endpoint(self.config.graph_url),
             use_json=True,
             headers={"Content-Type": "application/json", **self.config.auth_headers},
         )
         self._gql_client = GQLClient(transport=transport)
 
-    @_retry(requests.exceptions.ConnectionError)
     def execute(self, statement: str, **variables) -> Dict:
-        """Execute a GraphQL query against the API."""
+        """Execute a GraphQL query against the API.
+
+        Requests are retried after connection errors, timeouts, 429 and 5xx
+        responses, mutations included, so a mutation may be applied more
+        than once and must be safe to repeat.
+
+        """
         for i in range(2):
             try:
                 return self._gql_client.execute(
@@ -214,15 +228,18 @@ class StreamClient:
     def _get(self, url, params) -> requests.Response:
         """Make a GET request. Raises an exception on API errors.
 
-        On a 400-range status code, refreshes auth tokens and tries the request
-        again (if refresh was successful).
+        Connection errors, 429 and 5xx responses are retried by the config's
+        shared HTTP session. On any other 400-range status code, refreshes auth
+        tokens and tries the request again (if refresh was successful).
         """
         for i in range(2):
-            r = requests.get(url, headers=self.config.auth_headers, params=params)
+            r = self.config.http_session.get(
+                url, headers=self.config.auth_headers, params=params
+            )
 
             if r.ok:
                 return r
-            elif i < 1 and 400 <= r.status_code < 500:
+            elif i < 1 and 400 <= r.status_code < 500 and r.status_code != 429:
                 refreshed = self.config.refresh_auth()
                 if not refreshed:
                     break
